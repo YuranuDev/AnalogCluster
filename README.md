@@ -8,14 +8,40 @@ Qt 6 / C++20 / QML で作る、1980～90年代の日本車風アナログメー�
 
 ## ビルド
 
-必要環境: Qt 6.5 以上 (Core / Gui / Qml / Quick / QuickControls2)、CMake 3.21 以上、C++20 対応コンパイラ
+必要環境: Qt 6.5 以上 (Core / Gui / Network / Qml / Quick / QuickControls2)、CMake 3.21 以上、Ninja、C++20 対応コンパイラ
+
+ビルドスクリプトは CMake + Ninja を使い、並列ジョブ数は `nproc` です。出力は `build/<release|debug>/`。
+
+### Linux (車載PC・EGLFS)
 
 ```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/path/to/Qt/6.x/gcc_64
-cmake --build build -j
-./build/analog-cluster              # ウィンドウ表示 (ウィンドウサイズに合わせて自動縮小)
-./build/analog-cluster --fullscreen
-./build/analog-cluster --no-startup # 起動アニメーションを省略
+sudo apt install ninja-build cmake        # 未導入なら
+./build.sh                                # Release
+./build.sh --debug --clean                # Debug をクリーンビルド
+./build.sh --qt ~/Qt/6.8.0/gcc_64         # Qt の場所を指定 (環境変数 QT_DIR でも可)
+./build.sh --run -- --source net          # ビルドして起動 (-- 以降は起動オプション)
+./build.sh --install /opt/analog-cluster  # インストール
+```
+
+### Windows
+
+```powershell
+.\build.ps1 -Qt C:\Qt\6.8.0\msvc2022_64          # 省略時は C:\Qt から最新の Qt 6 を自動検出
+.\build.ps1 -Debug -Clean
+.\build.ps1 -Deploy                                # windeployqt で Qt の DLL をコピー
+.\build.ps1 -Run -AppArgs '--source','net'
+```
+
+`build.cmd` から呼んでも同じです (実行ポリシーを気にせず使えます)。
+MSVC 版 Qt のときは Visual Studio の開発者環境を、MinGW 版のときは Qt 付属の MinGW を自動で読み込みます。Ninja / CMake が PATH に無ければ Qt 付属のもの (`C:\Qt\Tools`) を使います。
+`nproc` が無い環境 (通常の PowerShell) では、同じ値になる論理プロセッサ数を使います。
+
+### 起動
+
+```bash
+build/release/analog-cluster              # ウィンドウ表示 (ウィンドウサイズに合わせて自動縮小)
+build/release/analog-cluster --fullscreen
+build/release/analog-cluster --no-startup # 起動アニメーションを省略
 ```
 
 ### データソースの選択
