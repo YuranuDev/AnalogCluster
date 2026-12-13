@@ -12,6 +12,8 @@ Item {
     readonly property bool invalid: !source || !source.valid
     readonly property real inputValue: invalid ? NaN : source.value * valueScale
     readonly property bool sweeping: Cluster.startup.active
+    // linuxfb などソフトウェア描画では Scene Graph のジオメトリ針が描けないため簡易針に切り替える
+    readonly property bool softwareRendering: GraphicsInfo.api === GraphicsInfo.Software
 
     // 外観
     property string legend
@@ -127,8 +129,9 @@ Item {
     }
 
     NeedleRenderer {
+        id: peakNeedle
         anchors.fill: parent
-        visible: root.showPeak && isFinite(root.peakValue) && !root.sweeping
+        visible: root.showPeak && isFinite(root.peakValue) && !root.sweeping && !root.softwareRendering
         spec: root.spec
         needleStyle: NeedleRenderer.PeakMarker
         value: root.peakValue
@@ -140,6 +143,8 @@ Item {
     NeedleRenderer {
         id: needle
         anchors.fill: parent
+        // ソフトウェア描画時も動特性の計算 (displayAngle) には使うので、非表示にするだけ
+        visible: !root.softwareRendering
         spec: root.spec
         value: root.sweeping ? root.spec.minValue + Cluster.startup.sweep * (root.spec.maxValue - root.spec.minValue)
                              : root.inputValue
@@ -153,5 +158,52 @@ Item {
         fallFrequency: root.fallFrequency
         damping: root.damping
         opacity: Cluster.brightness.needleOpacity
+    }
+
+    // ---- ソフトウェア描画用の簡易針 (GPU なしの linuxfb 向け) ----
+    Item {
+        anchors.fill: parent
+        visible: root.softwareRendering
+        opacity: Cluster.brightness.needleOpacity
+
+        // ピークマーカー
+        Rectangle {
+            visible: root.showPeak && isFinite(root.peakValue) && !root.sweeping
+            width: Math.max(3, root.r * 0.03)
+            height: root.r * 0.12
+            x: root.width / 2 - width / 2
+            y: root.height / 2 - root.r * 0.90
+            color: Cluster.dayNight.redColor
+            transform: Rotation {
+                origin.x: root.r * 0.015
+                origin.y: root.r * 0.90
+                angle: root.spec ? root.spec.angleFor(root.peakValue) : 0
+            }
+        }
+
+        Rectangle {
+            width: Math.max(2, root.r * root.needleWidth)
+            height: root.r * (root.needleLength + root.needleTail)
+            radius: width / 2
+            x: root.width / 2 - width / 2
+            y: root.height / 2 - root.r * root.needleLength
+            color: Cluster.dayNight.needleColor
+            antialiasing: true
+            transform: Rotation {
+                origin.x: Math.max(2, root.r * root.needleWidth) / 2
+                origin.y: root.r * root.needleLength
+                angle: needle.displayAngle
+            }
+        }
+
+        Rectangle {
+            width: root.r * root.hubRadius * 2
+            height: width
+            radius: width / 2
+            anchors.centerIn: parent
+            color: "#1c1c1e"
+            border.color: "#3a3a3c"
+            border.width: 1
+        }
     }
 }

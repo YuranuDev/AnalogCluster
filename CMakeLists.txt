@@ -78,6 +78,7 @@ qt_add_qml_module(appAnalogCluster
         src/display/StartupAnimationController.h src/display/StartupAnimationController.cpp
         # app
         src/app/ClusterApp.h src/app/ClusterApp.cpp
+        src/app/PlatformSelector.h src/app/PlatformSelector.cpp
 )
 
 target_include_directories(appAnalogCluster PRIVATE

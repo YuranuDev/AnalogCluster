@@ -1,7 +1,9 @@
 #include "ClusterApp.h"
+#include "PlatformSelector.h"
 #include "SignalId.h"
 
 #include <QCommandLineParser>
+#include <QDebug>
 #include <QDir>
 #include <QFontDatabase>
 #include <QGuiApplication>
@@ -33,6 +35,9 @@ void loadFonts()
 
 int main(int argc, char *argv[])
 {
+    // 描画先 (デスクトップ / EGLFS / linuxfb) を自動判定。QGuiApplication より前に行う必要がある。
+    const PlatformSelector::Result display = PlatformSelector::apply(argc, argv);
+
     // MSAA (針・目盛りのアンチエイリアス)。CLUSTER_MSAA=0 で無効化できる。
     QSurfaceFormat format = QSurfaceFormat::defaultFormat();
     bool ok = false;
@@ -63,7 +68,14 @@ int main(int argc, char *argv[])
     parser.addOption(portOpt);
     parser.addOption(acHostOpt);
     parser.addOption(acPortOpt);
+    QCommandLineOption displayOpt(QStringLiteral("display"),
+                                  QStringLiteral("描画先: auto (既定) / desktop / eglfs / linuxfb"), QStringLiteral("mode"));
+    parser.addOption(displayOpt); // 実際の処理は PlatformSelector::apply() で済んでいる
     parser.process(app);
+
+    qInfo().noquote() << "[display]" << QGuiApplication::platformName() << "-" << display.reason;
+    for (const QString &w : display.warnings)
+        qWarning().noquote() << "[display]" << w;
 
     if (parser.isSet(noStartupOpt))
         qputenv("CLUSTER_NO_STARTUP", "1");
@@ -95,10 +107,9 @@ int main(int argc, char *argv[])
     if (engine.rootObjects().isEmpty())
         return EXIT_FAILURE;
 
-    // EGLFS では常に全画面。デスクトップでは --fullscreen 指定時のみ。
+    // EGLFS / linuxfb では常に全画面。デスクトップでは --fullscreen 指定時のみ。
     if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst())) {
-        const bool eglfs = QGuiApplication::platformName().startsWith(QLatin1String("eglfs"));
-        if (eglfs || parser.isSet(fullscreenOpt))
+        if (PlatformSelector::isFullscreenOnly(QGuiApplication::platformName()) || parser.isSet(fullscreenOpt))
             window->showFullScreen();
     }
 

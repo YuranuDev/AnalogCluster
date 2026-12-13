@@ -39,10 +39,32 @@ MSVC 版 Qt のときは Visual Studio の開発者環境を、MinGW 版のと�
 ### 起動
 
 ```bash
-build/release/analog-cluster              # ウィンドウ表示 (ウィンドウサイズに合わせて自動縮小)
+build/release/analog-cluster              # 描画先は自動判定
 build/release/analog-cluster --fullscreen
 build/release/analog-cluster --no-startup # 起動アニメーションを省略
 ```
+
+### 描画先の自動判定 (Linux)
+
+起動時に環境を見て Qt の描画先 (QPA プラットフォーム) を自動で選びます。選ばれた描画先は起動ログに `[display] eglfs - EGLFS / KMS (/dev/dri/card0)` のように出ます。
+
+| 状況 | 描画先 |
+|---|---|
+| Wayland デスクトップ上で起動 | `wayland` (失敗時 `xcb`) — 通常のウィンドウ |
+| X11 デスクトップ上で起動 | `xcb` — 通常のウィンドウ |
+| SSH などから起動したが、同じユーザーのデスクトップが動いている | そのデスクトップに表示 |
+| デスクトップなし (コンソール・systemd サービス・自動起動) で GPU あり | `eglfs` (KMS で画面に直接描画、常に全画面、カーソル非表示) |
+| デスクトップなしで GPU なし | `linuxfb` (ソフトウェア描画。針は簡易表示になります) |
+
+手動で決めたい場合:
+
+```bash
+analog-cluster --display eglfs     # auto / desktop / eglfs / linuxfb  (環境変数 CLUSTER_DISPLAY でも可)
+QT_QPA_PLATFORM=eglfs analog-cluster   # Qt の標準指定はそのまま優先されます
+```
+
+EGLFS / linuxfb で起動するユーザーは `video`・`render`・`input` グループに入っている必要があります (`sudo usermod -aG video,render,input $USER`)。権限が足りない場合は起動ログに警告が出ます。
+Windows では OS 標準の描画先をそのまま使います。
 
 ### データソースの選択
 
@@ -99,9 +121,7 @@ CAN を直接読むゲートウェイやマイコンなど、別の送信元を�
 
 ### EGLFS (デスクトップ環境なし)
 
-```bash
-QT_QPA_PLATFORM=eglfs ./analog-cluster
-```
+デスクトップのないコンソールや systemd サービスから起動すれば、自動で EGLFS になります (上記「描画先の自動判定」)。
 
 - EGLFS では自動的に全画面になります。
 - MSAA は既定で 4x。GPU が対応していない場合は `CLUSTER_MSAA=0` で無効化してください (針はフェザー処理済みなので MSAA なしでも縁は滑らかです)。
