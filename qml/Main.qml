@@ -105,7 +105,7 @@ Window {
         onActivated: window.visibility = (window.visibility === Window.FullScreen) ? Window.Windowed : Window.FullScreen
     }
     Shortcut { sequence: "Space"; onActivated: Cluster.startup.active ? Cluster.startup.skip() : Cluster.startup.replay() }
-    Shortcut { sequence: StandardKey.Quit; onActivated: Qt.quit() }
+    Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
 
     Component.onCompleted: {
         Cluster.startup.start()

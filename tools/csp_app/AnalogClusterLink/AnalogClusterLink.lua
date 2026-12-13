@@ -7,13 +7,15 @@
   - CSP のバージョンによって存在しない項目があるため、各項目は pcall で安全に読み、
     読めた項目だけを caps (対応信号) としてクラスターへ通知する。
   - ゲームのポーズ・メニュー・リプレイ中は state を変えて送り、値は送らない。
+  - 送信先は既定で自動探索: LAN にブロードキャストで probe を送り、返事をくれたクラスターへ送る。
   - 設定 (送信先・ポート・レート) はアプリのウィンドウで変更でき、ac.storage に保存される。
 ]]
 
 local PROTO = 'acl-telemetry'
 
 local settings = ac.storage({
-  host = '255.255.255.255', -- 既定はブロードキャスト。クラスターPCのIPを入れるとユニキャスト
+  autoFind = true,          -- true: クラスターを自動で探す / false: manualHost に送る
+  manualHost = '',
   port = 47610,
   rate = 60,                -- 送信レート (Hz)
   enabled = true,
@@ -42,6 +44,7 @@ local function openSocket()
   local ok, err = pcall(function()
     udp = socket.udp()
     udp:settimeout(0)
+    udp:setsockname('*', 0)          -- 返事 (announce) を受け取るためにポートを確定させる
     udp:setoption('broadcast', true)
   end)
   socketError = ok and nil or ('UDP ソケットを開けません: ' .. tostring(err))
@@ -221,6 +224,84 @@ local function simState(sim)
 end
 
 -- ---------------------------------------------------------------------------
+-- 自動探索 (docs/telemetry-protocol.md「自動探索」)
+-- ---------------------------------------------------------------------------
+local discovery = {
+  ip = nil, port = nil, name = '',  -- 見つかったクラスター
+  lastReply = -1e9,
+  lastProbe = -1e9,
+  broadcasts = nil,
+}
+local PROBE_SEARCHING, PROBE_CONNECTED, LOST_AFTER, FALLBACK_AFTER = 1.0, 2.0, 7.0, 5.0
+local clock = 0  -- script.update の dt を積算した時刻 (秒)
+
+local function broadcastAddresses()
+  if discovery.broadcasts then return discovery.broadcasts end
+  local list = { '255.255.255.255', '127.0.0.1' }
+  pcall(function()
+    local hostname = socket.dns.gethostname()
+    local _, info = socket.dns.toip(hostname)
+    for _, ip in ipairs(info and info.ip or {}) do
+      local a, b, c = ip:match('^(%d+)%.(%d+)%.(%d+)%.%d+$')
+      if a and a ~= '127' then list[#list + 1] = a .. '.' .. b .. '.' .. c .. '.255' end -- /24 を想定
+    end
+  end)
+  discovery.broadcasts = list
+  return list
+end
+
+local function pollDiscovery()
+  if not settings.autoFind or not udp then return end
+  -- 返事の受信
+  for _ = 1, 16 do
+    local data, ip, port = udp:receivefrom()
+    if not data then break end
+    if data:find('"acl%-discover"') and data:find('"announce"') then
+      local clusterPort = tonumber(data:match('"port"%s*:%s*(%d+)')) or settings.port
+      local same = discovery.ip == ip and discovery.port == clusterPort
+      if not discovery.ip or same or clock - discovery.lastReply > LOST_AFTER then
+        discovery.ip, discovery.port = ip, clusterPort
+        discovery.name = data:match('"name"%s*:%s*"([^"]*)"') or ''
+        discovery.lastReply = clock
+      end
+    end
+  end
+  if discovery.ip and clock - discovery.lastReply > LOST_AFTER then
+    discovery.ip, discovery.port = nil, nil   -- 応答が途絶えた → 探し直す
+  end
+  -- probe の送信
+  local interval = discovery.ip and PROBE_CONNECTED or PROBE_SEARCHING
+  if clock - discovery.lastProbe >= interval then
+    discovery.lastProbe = clock
+    local probe = '{"proto":"acl-discover","v":1,"type":"probe","src":"csp-link"}'
+    for _, addr in ipairs(broadcastAddresses()) do
+      pcall(function() udp:sendto(probe, addr, tonumber(settings.port) or 47610) end)
+    end
+  end
+end
+
+-- データの送り先。まだ見つからないときは nil (送らない)
+local function destination()
+  if not settings.autoFind then
+    if settings.manualHost ~= '' then return settings.manualHost, tonumber(settings.port) or 47610 end
+    return nil
+  end
+  if discovery.ip then return discovery.ip, discovery.port end
+  if clock > FALLBACK_AFTER then return '255.255.255.255', tonumber(settings.port) or 47610 end
+  return nil
+end
+
+local function describeDestination()
+  if not settings.autoFind then
+    return settings.manualHost ~= '' and (settings.manualHost .. ' (手動)') or '未設定'
+  end
+  if discovery.ip then
+    return string.format('%s %s:%d (自動検出)', discovery.name, discovery.ip, discovery.port)
+  end
+  return '探索中…'
+end
+
+-- ---------------------------------------------------------------------------
 -- 送信ループ
 -- ---------------------------------------------------------------------------
 local seq = 0
@@ -234,8 +315,10 @@ local lastState = '-'
 
 local function send(packet)
   if not udp then return end
+  local host, port = destination()
+  if not host then return end
   local ok, err = pcall(function()
-    local _, e = udp:sendto(encode(packet), settings.host, tonumber(settings.port) or 47610)
+    local _, e = udp:sendto(encode(packet), host, port)
     if e then error(e) end
   end)
   if ok then
@@ -257,6 +340,9 @@ function script.update(dt)
   if not settings.enabled then return end
   if not udp and not socketError then openSocket() end
   if not udp then return end
+
+  clock = clock + dt
+  pollDiscovery()
 
   sendTimer = sendTimer + dt
   metaTimer = metaTimer + dt
@@ -313,8 +399,13 @@ function script.windowMain(dt)
     settings.enabled = not settings.enabled
   end
 
-  local host, hostChanged = ui.inputText('送信先 IP', settings.host)
-  if hostChanged then settings.host = host end
+  if ui.checkbox('クラスターを自動で探す', settings.autoFind) then
+    settings.autoFind = not settings.autoFind
+  end
+  if not settings.autoFind then
+    local host, hostChanged = ui.inputText('送信先 IP', settings.manualHost)
+    if hostChanged then settings.manualHost = host end
+  end
   local portText, portChanged = ui.inputText('ポート', tostring(settings.port))
   if portChanged and tonumber(portText) then settings.port = tonumber(portText) end
   local rate, rateChanged = ui.slider('##rate', settings.rate, 10, 120, '送信レート: %.0f Hz')
@@ -328,6 +419,7 @@ function script.windowMain(dt)
       openSocket()
     end
   else
+    ui.text('送信先: ' .. describeDestination())
     ui.text(string.format('状態: %s   送信数: %d', lastState, sentCount))
     if lastSendError then ui.textColored('送信エラー: ' .. lastSendError, rgbm(1, 0.4, 0.3, 1)) end
     ui.text('対応している項目 (' .. #lastCaps .. '):')

@@ -6,8 +6,8 @@ Assetto Corsa → AnalogCluster テレメトリーブリッジ
 ゲームPC (Windows) で実行し、Assetto Corsa の共有メモリ (acpmf_physics / acpmf_graphics / acpmf_static)
 を読んで、クラスターPCへ UDP (JSON) で送信する。Python 3.8 以降の標準ライブラリのみで動作。
 
+    python ac_bridge.py                              # クラスターを自動で探して送る (既定)
     python ac_bridge.py --host 192.168.1.50          # クラスターPCを指定
-    python ac_bridge.py                              # LAN にブロードキャスト
     python ac_bridge.py --dump                       # 送らずに読み取り値を表示 (動作確認用)
 
 送信内容 (docs/telemetry-protocol.md):
@@ -165,6 +165,97 @@ class SharedPage:
         self.addr = self.handle = None
 
 
+# ---------------------------------------------------------------------------
+# 自動探索 (docs/telemetry-protocol.md「自動探索」)
+#   LAN にブロードキャストで probe を送り、返事 (announce) をくれたクラスターへユニキャストで送る。
+#   返事が途切れたら探し直す。返事が一度も無い場合は 5 秒後からブロードキャストで送る (旧動作)。
+# ---------------------------------------------------------------------------
+class Discovery:
+    PROBE_INTERVAL_SEARCHING = 1.0
+    PROBE_INTERVAL_CONNECTED = 2.0
+    LOST_AFTER = 7.0
+    FALLBACK_AFTER = 5.0
+
+    def __init__(self, sock, port, manual_host=None, src="bridge"):
+        self.sock = sock
+        self.port = port
+        self.manual = None if (not manual_host or manual_host.lower() == "auto") else manual_host
+        self.src = src
+        self.target = None          # (ip, port)
+        self.target_name = ""
+        self.last_reply = 0.0
+        self.last_probe = 0.0
+        self.started = time.monotonic()
+        self.sock.setblocking(False)
+
+    @staticmethod
+    def _broadcast_addresses():
+        addrs = {"255.255.255.255", "127.0.0.1"}
+        try:
+            for ip in socket.gethostbyname_ex(socket.gethostname())[2]:
+                if not ip.startswith("127."):
+                    addrs.add(ip.rsplit(".", 1)[0] + ".255")   # /24 を想定したサブネット宛て
+        except OSError:
+            pass
+        return addrs
+
+    def poll(self):
+        if self.manual:
+            return
+        now = time.monotonic()
+        # 返事の受信
+        while True:
+            try:
+                data, addr = self.sock.recvfrom(2048)
+            except (BlockingIOError, InterruptedError):
+                break
+            except OSError:
+                break   # Windows: 宛先なしの ICMP で ConnectionResetError になることがある
+            try:
+                msg = json.loads(data.decode("utf-8"))
+            except ValueError:
+                continue
+            if msg.get("proto") != "acl-discover" or msg.get("type") != "announce":
+                continue
+            target = (addr[0], int(msg.get("port", self.port)))
+            if self.target is None or self.target == target or (now - self.last_reply) > self.LOST_AFTER:
+                if self.target != target:
+                    print(f"クラスターを検出: {msg.get('name', '?')} {target[0]}:{target[1]}")
+                self.target = target
+                self.target_name = msg.get("name", "")
+                self.last_reply = now
+        if self.target and now - self.last_reply > self.LOST_AFTER:
+            print("クラスターの応答が途絶えました。探し直します")
+            self.target = None
+        # probe の送信
+        interval = self.PROBE_INTERVAL_CONNECTED if self.target else self.PROBE_INTERVAL_SEARCHING
+        if now - self.last_probe >= interval:
+            self.last_probe = now
+            probe = json.dumps({"proto": "acl-discover", "v": 1, "type": "probe", "src": self.src}).encode("utf-8")
+            for a in self._broadcast_addresses():
+                try:
+                    self.sock.sendto(probe, (a, self.port))
+                except OSError:
+                    pass
+
+    def destination(self):
+        """データの送り先。まだ見つからないときは None (送らない)。"""
+        if self.manual:
+            return (self.manual, self.port)
+        if self.target:
+            return self.target
+        if time.monotonic() - self.started > self.FALLBACK_AFTER:
+            return ("255.255.255.255", self.port)
+        return None
+
+    def describe(self):
+        if self.manual:
+            return f"{self.manual}:{self.port} (手動)"
+        if self.target:
+            return f"{self.target[0]}:{self.target[1]} (自動検出)"
+        return "探索中 (ブロードキャスト)"
+
+
 # --------------------------------------------------------------------------
 def build_packet(seq, phys, gfx, stat, stalled):
     status = STATUS_NAMES.get(gfx.status, "menu")
@@ -218,8 +309,8 @@ def build_meta(stat):
 
 def main():
     ap = argparse.ArgumentParser(description="Assetto Corsa → AnalogCluster telemetry bridge")
-    ap.add_argument("--host", default="255.255.255.255",
-                    help="クラスターPCのIPアドレス (既定: ブロードキャスト)")
+    ap.add_argument("--host", default="auto",
+                    help="クラスターPCのIPアドレス (既定 auto: LAN 内を自動で探す)")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT, help="送信先 UDP ポート (既定 47610)")
     ap.add_argument("--rate", type=float, default=60.0, help="送信レート Hz (既定 60)")
     ap.add_argument("--dump", action="store_true", help="送信せず値を表示する (構造体の確認用)")
@@ -237,7 +328,16 @@ def main():
     if not args.dump:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-    target = (args.host, args.port)
+        sock.bind(("", 0))
+    disc = Discovery(sock, args.port, args.host, "ac-bridge") if sock else None
+
+    def send(obj):
+        dest = disc.destination()
+        if dest:
+            try:
+                sock.sendto(json.dumps(obj, separators=(",", ":")).encode("utf-8"), dest)
+            except OSError:
+                pass
 
     interval = 1.0 / max(1.0, args.rate)
     seq = 0
@@ -246,7 +346,7 @@ def main():
     last_meta = 0.0
     last_dump = 0.0
 
-    print(f"ac_bridge: {'dump mode' if args.dump else f'sending to {target[0]}:{target[1]} at {args.rate:.0f} Hz'}"
+    print(f"ac_bridge: {'dump mode' if args.dump else f'{disc.describe()} / {args.rate:.0f} Hz'}"
           " (Ctrl+C で終了)")
     try:
         next_t = time.monotonic()
@@ -260,8 +360,8 @@ def main():
                         last_dump = now
                         print("Assetto Corsa の共有メモリを待っています...")
                 else:
-                    sock.sendto(json.dumps({"proto": PROTO, "v": 1, "src": "ac-bridge", "seq": seq,
-                                            "state": "menu"}).encode("utf-8"), target)
+                    disc.poll()
+                    send({"proto": PROTO, "v": 1, "src": "ac-bridge", "seq": seq, "state": "menu"})
                 time.sleep(1.0)
                 next_t = time.monotonic()
                 continue
@@ -289,7 +389,8 @@ def main():
                           f"speed={phys.speedKmh:6.1f} rpm={phys.rpms:5d} gear={phys.gear} "
                           f"fuel={phys.fuel:5.1f}L boost={phys.turboBoost:5.2f}bar pkt={phys.packetId}")
             else:
-                sock.sendto(json.dumps(pkt, separators=(",", ":")).encode("utf-8"), target)
+                disc.poll()
+                send(pkt)
 
             next_t += interval
             delay = next_t - time.monotonic()
@@ -303,8 +404,7 @@ def main():
         if sock:
             # 終了を明示 (クラスター側はすぐに NO SIGNAL 表示へ)
             try:
-                sock.sendto(json.dumps({"proto": PROTO, "v": 1, "src": "ac-bridge", "seq": seq + 1,
-                                        "state": "offline"}).encode("utf-8"), target)
+                send({"proto": PROTO, "v": 1, "src": "ac-bridge", "seq": seq + 1, "state": "offline"})
             except OSError:
                 pass
             sock.close()

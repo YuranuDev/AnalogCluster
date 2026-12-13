@@ -220,6 +220,31 @@ OverlayPanel {
             Label2 { text: "起動アニメーション" }
             Switch { checked: Cluster.startup.enabled; onToggled: Cluster.startup.enabled = checked }
             Button { text: "再生"; onClicked: Cluster.startup.replay() }
+
+            SectionTitle { text: "アプリ" }
+
+            Label2 { text: "AnalogCluster を閉じる" }
+            Button {
+                id: quitButton
+                // 誤操作防止: 1 回目で確認表示、3 秒以内にもう一度押すと終了
+                property bool armed: false
+                Layout.preferredWidth: 320
+                text: armed ? "もう一度押すと終了します" : "閉じる"
+                palette.button: armed ? "#7a1f16" : "#2a2f37"
+                palette.buttonText: "#f2eee6"
+                onClicked: {
+                    if (armed)
+                        Qt.quit()
+                    else
+                        armed = true
+                }
+                Timer {
+                    running: quitButton.armed
+                    interval: 3000
+                    onTriggered: quitButton.armed = false
+                }
+            }
+            Item { Layout.preferredWidth: 130 }
         }
     }
     }

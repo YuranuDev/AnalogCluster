@@ -79,6 +79,8 @@ Windows では OS 標準の描画先をそのまま使います。
 
 ## Assetto Corsa と接続する
 
+どの送信元 (CSP アプリ / Python ブリッジ / OBD ブリッジ) も、**同じ LAN 内のクラスターを自動で探して接続**します。IP の設定は要りません (仕組みは docs/telemetry-protocol.md の「自動探索」)。
+
 3 つの方法があります。**Custom Shaders Patch (CSP) を入れているなら A がおすすめ**です (取れる項目が最も多く、Python も不要)。
 
 | 項目 | A: CSP アプリ | B: Python ブリッジ | C: AC 直結 (UDP) |
@@ -109,9 +111,11 @@ CSP アプリの項目は CSP のバージョンによって増減します。�
 1. `tools/csp_app/dist/AnalogClusterLink.zip` を Content Manager のウィンドウにドラッグ&ドロップしてインストール
    (作り直すときは `python tools/csp_app/make_zip.py`。手動なら `tools/csp_app/AnalogClusterLink` を `assettocorsa/apps/lua/` にコピー)
 2. クラスターPCで `analog-cluster --source net` (または設定画面でデータソースを「ネットワーク」に)
-3. ゲーム内のアプリ一覧から **AnalogCluster Link** を開き、送信先 IP にクラスターPCの IP を入力 (既定はブロードキャスト)
-4. ウィンドウを閉じても送信は続きます。状態・送信数・対応項目もこのウィンドウで確認できます
+3. ゲームでコースに出れば、アプリが LAN 内のクラスターを**自動で探して接続**します (IP の入力は不要)
+4. 状態・送信先・対応項目はゲーム内のアプリ一覧から **AnalogCluster Link** を開くと確認できます。ウィンドウを閉じても送信は続きます
 5. クラスターPCのファイアウォールで UDP 47610 の受信を許可してください
+
+見つからない場合は、ウィンドウの「クラスターを自動で探す」を外して IP を直接入力できます。
 
 ゲームのポーズ・メニュー・リプレイ中はメーターに `PAUSED` と表示されます。
 ゲーム内の値の対応は次のとおりです。
@@ -127,7 +131,7 @@ CSP アプリの項目は CSP のバージョンによって増減します。�
 ```
 
 1. ゲームPCに Python 3.8 以上を入れ、`tools/ac_bridge/ac_bridge.py` をコピー
-2. ゲームPCで `python ac_bridge.py --host <クラスターPCのIP>` (省略するとブロードキャスト)
+2. ゲームPCで `python ac_bridge.py` (クラスターを自動で探します。固定するなら `--host <IP>`)
 3. クラスターPCで `analog-cluster --source net`
 
 ブリッジは AC より先に起動しても構いません (AC が起動するまで待機します)。
@@ -145,7 +149,7 @@ ELM327 互換アダプターを使う場合:
 
 ```bash
 pip install obd
-python tools/obd_bridge/obd_bridge.py --host 127.0.0.1 --max-rpm 7500   # クラスターと同じPC
+python tools/obd_bridge/obd_bridge.py --max-rpm 7500                   # クラスターを自動で探す (同じPCでも可)
 python tools/obd_bridge/obd_bridge.py --list                            # 車両の対応項目を確認
 analog-cluster --source net
 ```
@@ -154,7 +158,7 @@ analog-cluster --source net
 ELM327 は 1 秒に 10～20 項目程度しか読めないため、針の動きはアセコルより粗くなります。タイムアウトはブリッジが自動で長めに申告します。
 
 CAN を直接読むゲートウェイやマイコンなど、別の送信元を作る場合は [docs/telemetry-protocol.md](docs/telemetry-protocol.md) の形式で送れば同じように表示できます。
-ゲームも車もない状態で受信を試すには `python tools/send_test.py --host <クラスターPCのIP>` (`--profile ac` でアセコル相当の項目だけを送信)。
+ゲームも車もない状態で受信を試すには `python tools/send_test.py` (自動で探します) (`--profile ac` でアセコル相当の項目だけを送信)。
 
 ### EGLFS (デスクトップ環境なし)
 

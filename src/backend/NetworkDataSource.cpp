@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkDatagram>
+#include <QSysInfo>
 #include <QTimer>
 #include <QUdpSocket>
 #include <algorithm>
@@ -15,6 +16,7 @@ using Vehicle::SignalId;
 namespace {
 constexpr int kMaxDatagram = 16 * 1024;
 const QString kProto = QStringLiteral("acl-telemetry");
+const QString kDiscoverProto = QStringLiteral("acl-discover");
 }
 
 NetworkDataSource::NetworkDataSource(quint16 port, QObject *parent)
@@ -75,7 +77,12 @@ void NetworkDataSource::handleDatagram(const QByteArray &data, const QHostAddres
     if (err.error != QJsonParseError::NoError || !doc.isObject())
         return;
     const QJsonObject o = doc.object();
-    if (o.value(QStringLiteral("proto")).toString() != kProto || o.value(QStringLiteral("v")).toInt() != 1)
+    const QString proto = o.value(QStringLiteral("proto")).toString();
+    if (proto == kDiscoverProto) {
+        handleDiscovery(o, sender, senderPort);
+        return;
+    }
+    if (proto != kProto || o.value(QStringLiteral("v")).toInt() != 1)
         return;
 
     const qint64 now = Clock::monoMs();
@@ -182,6 +189,24 @@ void NetworkDataSource::handleDatagram(const QByteArray &data, const QHostAddres
         if (id >= 0)
             emit sensorFaultReported(static_cast<SignalId>(id), it.value().toString(QStringLiteral("センサー異常")), now);
     }
+}
+
+void NetworkDataSource::handleDiscovery(const QJsonObject &o, const QHostAddress &sender, quint16 senderPort)
+{
+    // 送信側からの「クラスターはいますか」に、自分の受信ポートを返す (ユニキャスト)。
+    // 送信側はこの返事の送信元アドレスを宛先として使う。
+    if (o.value(QStringLiteral("type")).toString() != QLatin1String("probe"))
+        return;
+    const bool busy = m_link && !(sender.isEqual(m_peer, QHostAddress::TolerantConversion) && senderPort == m_peerPort);
+    QJsonObject reply{
+        {QStringLiteral("proto"), kDiscoverProto},
+        {QStringLiteral("v"), 1},
+        {QStringLiteral("type"), QStringLiteral("announce")},
+        {QStringLiteral("port"), int(m_port)},
+        {QStringLiteral("name"), QSysInfo::machineHostName()},
+        {QStringLiteral("busy"), busy}, // 別の送信元から受信中
+    };
+    m_socket->writeDatagram(QJsonDocument(reply).toJson(QJsonDocument::Compact), sender, senderPort);
 }
 
 void NetworkDataSource::onWatchdog()

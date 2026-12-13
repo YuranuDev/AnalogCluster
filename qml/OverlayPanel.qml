@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import AnalogCluster
 
 // 整備・設定用オーバーレイの共通枠 (メーター表示の上に重ねる)
@@ -44,15 +45,14 @@ Rectangle {
             font.family: Style.uiFont
             font.pixelSize: 18
         }
-        Text {
+        Button {
             anchors.right: parent.right
-            anchors.rightMargin: 30
-            anchors.baseline: titleText.baseline
-            text: "Esc で閉じる"
-            color: "#77736b"
+            anchors.rightMargin: 24
+            anchors.verticalCenter: titleText.verticalCenter
+            text: "閉じる  (Esc)"
             font.family: Style.uiFont
-            font.pixelSize: 16
-            MouseArea { anchors.fill: parent; onClicked: root.closeRequested() }
+            font.pixelSize: 18
+            onClicked: root.closeRequested()
         }
 
         Item {

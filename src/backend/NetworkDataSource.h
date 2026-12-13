@@ -6,6 +6,7 @@
 #include <QList>
 #include <QVariantMap>
 
+class QJsonObject;
 class QTimer;
 class QUdpSocket;
 
@@ -16,6 +17,7 @@ class QUdpSocket;
 // - seq が戻ったパケットは捨てる (UDP の順序入れ替わり対策)
 // - state が "live" 以外のときは値を流さない (ゲームのポーズ中の値を正常値として表示しない)
 // - 一定時間受信がなければ通信路断として扱う
+// - 自動探索: 送信側のブロードキャスト "acl-discover" probe に announce を返し、IP 設定なしで接続させる
 class NetworkDataSource : public VehicleDataSource
 {
     Q_OBJECT
@@ -34,6 +36,7 @@ private:
     void onReadyRead();
     void onWatchdog();
     void handleDatagram(const QByteArray &data, const QHostAddress &sender, quint16 senderPort);
+    void handleDiscovery(const QJsonObject &o, const QHostAddress &sender, quint16 senderPort);
     void setLink(bool up);
     void publishInfo();
 
