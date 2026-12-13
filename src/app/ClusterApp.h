@@ -54,7 +54,8 @@ public:
     };
     Q_ENUM(SourceType)
 
-    explicit ClusterApp(QObject *parent = nullptr);
+    // 既定引数を付けないこと: 既定コンストラクタがあると QML が create() を使わず別インスタンスを作ってしまう
+    explicit ClusterApp(QObject *parent);
     ~ClusterApp() override;
 
     static ClusterApp *create(QQmlEngine *qmlEngine, QJSEngine *jsEngine);
@@ -95,6 +96,7 @@ public:
     Q_INVOKABLE void simToggleDropout(const QString &key);
     Q_INVOKABLE void simSetScenario(int scenario); // 1: オーバーヒート / 2: オーバーブースト (同じ値で解除)
     Q_INVOKABLE void simToggleHeadlight();
+    Q_INVOKABLE void simToggleLamp(const QString &key);
     Q_INVOKABLE void simClearInjections();
 
 signals:

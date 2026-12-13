@@ -1,120 +1,43 @@
 import QtQuick
 import AnalogCluster
 
-// 中央: 水温・ギア・燃料 / ブースト / メッセージ・トリップ / 警告灯
+// 中央: ブースト / 水温・燃料 / 情報カード / 通信・センサー状態
 Item {
     id: root
 
     property alias messageCenter: messages
     readonly property AdaptiveWarning warn: Cluster.warnings
+    readonly property real kgf: 0.0101972
 
-    // ---- 1段目: 水温 | ギア | 燃料 ----
-    SubGauge {
-        id: tempGauge
-        x: 0; y: 0
-        width: 160; height: 160
-        source: Cluster.vehicle.coolantTemperature
-        legend: "TEMP"
-        spec: GaugeSpec {
-            minValue: 50
-            maxValue: 130
-            startAngle: -60
-            sweepAngle: 120
-            majorStep: 40
-            minorDivisions: 4
-            redFrom: 112
-            redTo: 130
-            customLabels: [{ value: 50, text: "C" }, { value: 130, text: "H" }]
-        }
-        // 水温警告で H 側の帯を点灯
-        WarningRenderer {
-            anchors.fill: parent
-            mode: WarningRenderer.Arc
-            spec: tempGauge.spec
-            fromValue: 105
-            toValue: 130
-            radiusRatio: 0.80
-            thicknessRatio: 0.06
-            color: root.warn.coolantLevel >= 2 ? Cluster.dayNight.redColor : Cluster.dayNight.amberColor
-            active: root.warn.coolantLevel > 0 && !tempGauge.sweeping
-        }
-        DigitalReadout {
-            width: parent.width * 0.50
-            height: parent.height * 0.15
-            x: (parent.width - width) / 2
-            y: parent.height * 0.78
-            source: Cluster.vehicle.coolantTemperature
-            digits: 3
-            unit: "°C"
-            refreshInterval: 500
-            forceInvalid: tempGauge.sweeping
-        }
-    }
-
-    GearIndicator {
-        x: 170; y: 15
-        width: 100; height: 130
-    }
-
-    SubGauge {
-        id: fuelGauge
-        x: 280; y: 0
-        width: 160; height: 160
-        source: Cluster.vehicle.fuelLevel
-        legend: "FUEL"
-        spec: GaugeSpec {
-            minValue: 0
-            maxValue: 100
-            startAngle: -60
-            sweepAngle: 120
-            majorStep: 50
-            minorDivisions: 4
-            cautionFrom: 0
-            cautionTo: 12
-            customLabels: [{ value: 0, text: "E" }, { value: 50, text: "½" }, { value: 100, text: "F" }]
-        }
-        DigitalReadout {
-            width: parent.width * 0.50
-            height: parent.height * 0.15
-            x: (parent.width - width) / 2
-            y: parent.height * 0.78
-            source: Cluster.vehicle.fuelLevel
-            digits: 3
-            unit: "%"
-            refreshInterval: 1000
-            forceInvalid: fuelGauge.sweeping
-        }
-    }
-
-    // ---- 2段目: ブースト計 ----
+    // ---- ブースト計 ----
     SubGauge {
         id: boostGauge
         x: (root.width - width) / 2
-        y: 180
-        width: 270; height: 270
+        y: 0
+        width: 300; height: 300
         source: Cluster.vehicle.intakePressure
-        valueScale: 0.0101972   // kPa → kg/cm²
-        legend: "BOOST"
-        subLegend: "×kg/cm²"
-        legendY: 0.30
-        legendSize: 0.085
-        numberSize: 0.12
-        labelInset: 0.24
-        majorLength: 0.11
-        minorLength: 0.055
-        majorWidth: 0.020
-        minorWidth: 0.009
-        needleLength: 0.78
-        needleWidth: 0.034
-        hubRadius: 0.09
+        valueScale: root.kgf   // kPa → kg/cm²
+        legend: "BOOST  kg/cm²"
+        legendY: 0.56
+        legendSize: 0.065
+        numberSize: 0.085
+        labelInset: 0.21
+        tickInset: 0.06
+        majorLength: 0.05
+        minorLength: 0.025
+        majorWidth: 0.01
+        minorWidth: 0.006
+        trackWidth: 0.035
+        needleInner: 0.68
+        needleLength: 0.92
+        needleWidth: 0.028
+        needleGlow: 0.02
         riseFrequency: 14
         fallFrequency: 10
         damping: 0.8
-        invalidPlateY: 0.56
-        invalidPlateWidth: 0.42
-        invalidPlateHeight: 0.07
         showPeak: Cluster.peakHold.showMarkers
-        peakValue: Cluster.peakHold.hasBoost ? Cluster.peakHold.maxBoost * 0.0101972 : NaN
+        peakValue: Cluster.peakHold.hasBoost ? Cluster.peakHold.maxBoost * root.kgf : NaN
+        fillEndColor: Cluster.dayNight.accentColor
         spec: GaugeSpec {
             minValue: -1.0
             maxValue: 1.5
@@ -129,49 +52,144 @@ Item {
             anchors.fill: parent
             mode: WarningRenderer.Arc
             spec: boostGauge.spec
-            fromValue: Cluster.warnings.boostLimitKpa * 0.0101972
+            fromValue: Cluster.warnings.boostLimitKpa * root.kgf
             toValue: 1.5
-            radiusRatio: 0.825
-            thicknessRatio: 0.04
+            radiusRatio: boostGauge.trackRadius + 0.015
+            thicknessRatio: boostGauge.trackWidth + 0.03
             color: Cluster.dayNight.redColor
             active: root.warn.boostLevel > 0 && !boostGauge.sweeping
         }
         DigitalReadout {
-            width: parent.width * 0.36
-            height: parent.height * 0.10
+            width: parent.width * 0.6
+            height: parent.height * 0.2
             x: (parent.width - width) / 2
-            y: parent.height * 0.755
+            y: parent.height * 0.40
             source: Cluster.vehicle.intakePressure
-            scaleFactor: 0.0101972
+            scaleFactor: root.kgf
             decimals: 2
             roundTo: 0.01
-            digits: 4
+            pixelSize: parent.height * 0.15
             forceInvalid: boostGauge.sweeping
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: parent.height * 0.62
+            visible: boostGauge.statusText.length > 0
+            text: boostGauge.statusText
+            color: Cluster.dayNight.amberColor
+            font.family: Style.gaugeFont
+            font.pixelSize: parent.height * 0.04
+            font.weight: Font.DemiBold
+            font.letterSpacing: 2
         }
     }
 
-    // ---- 3段目: メッセージ・トリップ ----
-    MessageCenter {
-        id: messages
-        x: 0; y: 480
-        width: root.width
-        height: 150
+    // ---- 水温 / 燃料 ----
+    component SmallGauge: SubGauge {
+        id: g
+        property string iconPath
+        property int warnLevel: 0
+        property string valueUnit
+        property int refresh: 500
+        width: 190; height: 190
+        TelltaleIcon {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: parent.height * 0.24
+            height: parent.height * 0.13
+            icon: g.iconPath
+            source: g.source
+            active: g.warnLevel > 0
+            blink: g.warnLevel >= 2
+            color: g.warnLevel >= 2 ? Cluster.dayNight.redColor : Cluster.dayNight.amberColor
+        }
+        DigitalReadout {
+            width: parent.width * 0.7
+            height: parent.height * 0.2
+            x: (parent.width - width) / 2
+            y: parent.height * 0.42
+            source: g.source
+            unit: g.valueUnit
+            refreshInterval: g.refresh
+            pixelSize: parent.height * 0.17
+            forceInvalid: g.sweeping
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: parent.height * 0.66
+            visible: g.statusText.length > 0
+            text: g.statusText
+            color: Cluster.dayNight.amberColor
+            font.family: Style.gaugeFont
+            font.pixelSize: parent.height * 0.06
+            font.weight: Font.DemiBold
+            font.letterSpacing: 2
+        }
     }
 
-    // ---- 4段目: 警告灯 ----
-    Grid {
-        x: 0; y: 650
-        width: root.width
-        columns: 3
-        rowSpacing: 10
-        columnSpacing: 10
-        readonly property real lampW: (width - columnSpacing * 2) / 3
+    SmallGauge {
+        id: tempGauge
+        x: 20; y: 320
+        source: Cluster.vehicle.coolantTemperature
+        iconPath: Icons.coolant
+        warnLevel: root.warn.coolantLevel
+        valueUnit: "°C"
+        spec: GaugeSpec {
+            minValue: 50
+            maxValue: 130
+            majorStep: 40
+            minorDivisions: 4
+            redFrom: 112
+            redTo: 130
+            customLabels: [{ value: 50, text: "C" }, { value: 130, text: "H" }]
+        }
+    }
 
-        Telltale { width: parent.lampW; height: 40; text: "TEMP";   level: root.warn.coolantLevel }
-        Telltale { width: parent.lampW; height: 40; text: "BOOST";  level: root.warn.boostLevel }
-        Telltale { width: parent.lampW; height: 40; text: "AIR TEMP"; level: root.warn.intakeTempLevel }
-        Telltale { width: parent.lampW; height: 40; text: "FUEL";   level: root.warn.fuelLevel }
-        Telltale { width: parent.lampW; height: 40; text: "SENSOR"; level: root.warn.sensorLevel }
-        Telltale { width: parent.lampW; height: 40; text: "COMM";   level: root.warn.commLevel }
+    SmallGauge {
+        id: fuelGauge
+        x: root.width - width - 20; y: 320
+        source: Cluster.vehicle.fuelLevel
+        iconPath: Icons.fuel
+        warnLevel: root.warn.fuelLevel
+        valueUnit: "%"
+        refresh: 1000
+        spec: GaugeSpec {
+            minValue: 0
+            maxValue: 100
+            majorStep: 50
+            minorDivisions: 4
+            cautionFrom: 0
+            cautionTo: 12
+            customLabels: [{ value: 0, text: "E" }, { value: 100, text: "F" }]
+        }
+    }
+
+    // ---- 情報カード ----
+    MessageCenter {
+        id: messages
+        x: 0; y: 545
+        width: root.width
+        height: 140
+    }
+
+    // ---- データ状態 ----
+    Row {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 705
+        spacing: 28
+        TelltaleIcon {
+            height: 30
+            icon: Icons.sensor
+            label: "SENSOR"
+            active: root.warn.sensorLevel > 0
+            color: root.warn.sensorLevel >= 2 ? Cluster.dayNight.redColor : Cluster.dayNight.amberColor
+        }
+        TelltaleIcon {
+            height: 30
+            icon: Icons.comm
+            label: "COMM"
+            active: root.warn.commLevel > 0
+            blink: root.warn.commLevel >= 2
+            color: Cluster.dayNight.amberColor
+        }
     }
 }

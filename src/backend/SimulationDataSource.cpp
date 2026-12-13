@@ -31,6 +31,7 @@ QString signalName(int id)
     case SignalId::FuelLevel:      return QStringLiteral("燃料");
     case SignalId::Gear:           return QStringLiteral("ギア");
     case SignalId::Headlight:      return QStringLiteral("ライト");
+    case SignalId::BatteryVoltage: return QStringLiteral("バッテリー");
     default:                       return QStringLiteral("?");
     }
 }
@@ -116,7 +117,12 @@ void SimulationDataSource::step(double dt)
         m_gear = 0;
         m_throttle = 0.0;
         m_brake = m_speed > 0.0 ? 3.0 : 0.0;
+        // 停車中にときどきドアを開ける
+        m_doorOpen = m_speed <= 0.0 && m_phaseDuration > 4.0 && m_phaseTime > 1.0 && m_phaseTime < m_phaseDuration - 1.5;
         if (m_phaseTime > m_phaseDuration) {
+            m_doorOpen = false;
+            m_turnSide = (m_rng.generateDouble() < 0.5) ? -1 : 1; // 発進時にウインカー
+            m_turnTimer = 3.0;
             m_gear = 1;
             m_brake = 0.0;
             m_targetThrottle = uniform(0.45, 1.0);
@@ -154,6 +160,8 @@ void SimulationDataSource::step(double dt)
             --m_gear;
         if (m_phaseTime > m_phaseDuration) {
             m_brake = uniform(1.5, 4.0);
+            m_turnSide = (m_rng.generateDouble() < 0.5) ? -1 : 1; // 減速前にウインカー
+            m_turnTimer = 3.5;
             enterPhase(Phase::Decelerate);
         }
         break;
@@ -220,6 +228,12 @@ void SimulationDataSource::step(double dt)
     const double drag = (m_speed > 0.01 ? 0.12 : 0.0) + 0.00042 * m_speed * m_speed;
     m_speed = std::max(0.0, m_speed + (accel - drag - m_brake) * dt);
 
+    // ---- 表示灯 ----
+    m_runTime += dt;
+    m_turnTimer = std::max(0.0, m_turnTimer - dt);
+    // 1・2速で全開近く回すとトラクション制御が介入する想定
+    m_traction = m_phase == Phase::Accelerate && m_gear <= 2 && m_throttle > 0.85 && m_rpm > 4200.0;
+
     // ---- 熱・燃料 ----
     double coolantTarget = 86.0 + m_throttle * 5.0 + (m_rpm > 6000.0 ? 3.0 : 0.0);
     double coolantTau = 35.0;
@@ -257,6 +271,22 @@ void SimulationDataSource::publish(qint64 monoMs)
     if (m_tickCount % 100 == 0) {
         emitValue(SignalId::FuelLevel, std::clamp(m_fuel + noise(0.3), 0.0, 100.0), monoMs);
         emitValue(SignalId::Headlight, m_headlight ? 1.0 : 0.0, monoMs);
+        emitValue(SignalId::BatteryVoltage, (m_rpm > 600.0 ? 14.1 : 12.5) + noise(0.08), monoMs);
+        emitValue(SignalId::CheckEngine, 0.0, monoMs);
+        emitValue(SignalId::OilPressure, m_rpm < 300.0 ? 1.0 : 0.0, monoMs);
+        emitValue(SignalId::Abs, 0.0, monoMs);
+        emitValue(SignalId::TirePressure, 0.0, monoMs);
+        emitValue(SignalId::PitLimiter, 0.0, monoMs);
+    }
+    if (m_tickCount % 10 == 5) {
+        const bool turning = m_turnTimer > 0.0;
+        emitValue(SignalId::TurnLeft, turning && m_turnSide < 0 ? 1.0 : 0.0, monoMs);
+        emitValue(SignalId::TurnRight, turning && m_turnSide > 0 ? 1.0 : 0.0, monoMs);
+        emitValue(SignalId::HighBeam, m_headlight && m_speed * 3.6 > 80.0 ? 1.0 : 0.0, monoMs);
+        emitValue(SignalId::Traction, m_traction ? 1.0 : 0.0, monoMs);
+        emitValue(SignalId::ParkingBrake, (m_phase == Phase::Idle && m_speed <= 0.0) ? 1.0 : 0.0, monoMs);
+        emitValue(SignalId::Seatbelt, m_runTime < 8.0 ? 1.0 : 0.0, monoMs);
+        emitValue(SignalId::Door, m_doorOpen ? 1.0 : 0.0, monoMs);
     }
 }
 
@@ -269,6 +299,8 @@ void SimulationDataSource::emitValue(SignalId id, double value, qint64 monoMs)
         emit sensorFaultReported(id, QStringLiteral("センサー断線を検出 (シミュレーション)"), monoMs);
         return;
     }
+    if (m_forcedLamp.contains(key))
+        value = (id == SignalId::BatteryVoltage) ? 10.8 : 1.0;
     if (m_implausible.contains(key)) {
         // 物理的にあり得ない値 (短絡・ノイズ化けを想定)
         double bad = 0.0;
@@ -313,6 +345,13 @@ void SimulationDataSource::toggleDropout(int signalId)
     emitInjectionState();
 }
 
+void SimulationDataSource::toggleForcedLamp(int signalId)
+{
+    if (!m_forcedLamp.remove(signalId))
+        m_forcedLamp.insert(signalId);
+    emitInjectionState();
+}
+
 void SimulationDataSource::setScenario(int scenario)
 {
     m_scenario = (m_scenario == scenario) ? Normal : scenario;
@@ -329,6 +368,7 @@ void SimulationDataSource::clearInjections()
     m_sensorFault.clear();
     m_implausible.clear();
     m_dropout.clear();
+    m_forcedLamp.clear();
     m_scenario = Normal;
     if (m_linkLost) {
         m_linkLost = false;
@@ -348,6 +388,8 @@ void SimulationDataSource::emitInjectionState()
         parts << signalName(id) + QStringLiteral(":異常値");
     for (int id : std::as_const(m_dropout))
         parts << signalName(id) + QStringLiteral(":途絶");
+    for (int id : std::as_const(m_forcedLamp))
+        parts << Vehicle::keyFor(static_cast<SignalId>(id)) + QStringLiteral(":点灯");
     if (m_scenario == Overheat)
         parts << QStringLiteral("オーバーヒート");
     else if (m_scenario == Overboost)

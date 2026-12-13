@@ -51,12 +51,13 @@ void ScaleRenderer::paint(QPainter *p)
         p->setPen(QPen(col, bw, Qt::SolidLine, Qt::FlatCap));
         p->drawArc(rect, qtStart16(a0), qtSpan16(a0, a1));
     };
-    if (s.hasCautionZone())
+    if (m_showBands && s.hasCautionZone())
         drawBand(s.cautionFrom(), s.cautionTo(), m_cautionColor);
-    if (s.hasRedZone())
+    if (m_showBands && s.hasRedZone())
         drawBand(s.redFrom(), s.redTo(), m_redColor);
 
-    // ---- 目盛り線 ----
+    // ---- 目盛り線 (トラックの内側から) ----
+    const double tOut = rOut - r * m_tickInset;
     QVector<QLineF> majorInk, majorRed, minorInk, minorRed;
     const double span = s.maxValue() - s.minValue();
     const int nMajor = qRound(span / s.majorStep());
@@ -66,7 +67,7 @@ void ScaleRenderer::paint(QPainter *p)
         if (v > s.maxValue() + 1e-6)
             break;
         const double a = s.angleFor(v);
-        const QLineF line(polar(c, rOut, a), polar(c, rOut - majorLen, a));
+        const QLineF line(polar(c, tOut, a), polar(c, tOut - majorLen, a));
         (s.inRedZone(v) ? majorRed : majorInk).append(line);
 
         if (i == nMajor)
@@ -75,7 +76,7 @@ void ScaleRenderer::paint(QPainter *p)
             const double vm = v + s.majorStep() * k / div;
             const double am = s.angleFor(vm);
             const double len = (div % 2 == 0 && k == div / 2) ? midLen : minorLen;
-            const QLineF ml(polar(c, rOut, am), polar(c, rOut - len, am));
+            const QLineF ml(polar(c, tOut, am), polar(c, tOut - len, am));
             (s.inRedZone(vm) ? minorRed : minorInk).append(ml);
         }
     }
@@ -90,7 +91,7 @@ void ScaleRenderer::paint(QPainter *p)
         p->setPen(QPen(col, w, Qt::SolidLine, Qt::FlatCap));
         p->drawLines(lines);
     };
-    strokeLines(minorInk, m_color, minorW);
+    strokeLines(minorInk, m_minorColor.isValid() ? m_minorColor : m_color, minorW);
     strokeLines(minorRed, m_redColor, minorW);
     strokeLines(majorInk, m_color, majorW);
     strokeLines(majorRed, m_redColor, majorW);
@@ -99,7 +100,7 @@ void ScaleRenderer::paint(QPainter *p)
         return;
 
     // ---- 数字 ----
-    const QFont font = gaugeFont(m_fontFamily, r * m_numberSize, QFont::DemiBold);
+    const QFont font = gaugeFont(m_fontFamily, r * m_numberSize, QFont::Weight(std::clamp(m_numberWeight, 100, 900)));
     const QFontMetricsF fm(font);
     const double labelR = rOut - r * m_labelInset;
 

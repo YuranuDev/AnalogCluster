@@ -84,11 +84,16 @@ QColor DayNightController::blend(const QColor &day, const QColor &night) const
     return GaugeMath::mix(day, night, m_factor);
 }
 
-// 昼: 白い印刷文字 / 夜: 電球照明らしい淡い暖色
-QColor DayNightController::scaleColor() const     { return blend(QColor(0xF2, 0xEE, 0xE6), QColor(0xFF, 0xDF, 0xAE)); }
-QColor DayNightController::legendColor() const    { return blend(QColor(0xC9, 0xC4, 0xBA), QColor(0xE6, 0xC4, 0x8E)); }
-QColor DayNightController::needleColor() const    { return blend(QColor(0xFF, 0x4B, 0x1F), QColor(0xFF, 0x5E, 0x26)); }
-QColor DayNightController::backlightColor() const { return blend(QColor(0xFF, 0xF3, 0xDC), QColor(0xFF, 0xB8, 0x60)); }
-QColor DayNightController::redColor() const       { return blend(QColor(0xE3, 0x26, 0x2A), QColor(0xFF, 0x3A, 0x2E)); }
-QColor DayNightController::amberColor() const     { return blend(QColor(0xFF, 0x9A, 0x1F), QColor(0xFF, 0xA2, 0x34)); }
-QColor DayNightController::displayColor() const   { return blend(QColor(0xEE, 0xE8, 0xDA), QColor(0xFF, 0xD2, 0x96)); }
+// モダン表示のパレット。昼はコントラスト高め、夜は白を抑えて目に優しく。
+QColor DayNightController::scaleColor() const     { return blend(QColor(0xE8, 0xEB, 0xF0), QColor(0xC4, 0xCA, 0xD3)); }
+QColor DayNightController::legendColor() const    { return blend(QColor(0x80, 0x89, 0x94), QColor(0x6B, 0x73, 0x7E)); }
+QColor DayNightController::needleColor() const    { return blend(QColor(0xFF, 0x6A, 0x3D), QColor(0xFF, 0x5E, 0x33)); }
+QColor DayNightController::accentColor() const    { return needleColor(); }
+QColor DayNightController::backlightColor() const { return blend(QColor(0x9F, 0xB4, 0xD0), QColor(0x7D, 0x93, 0xB2)); }
+QColor DayNightController::redColor() const       { return blend(QColor(0xFF, 0x3B, 0x30), QColor(0xF0, 0x38, 0x2E)); }
+QColor DayNightController::amberColor() const     { return blend(QColor(0xFF, 0xB0, 0x20), QColor(0xF0, 0xA2, 0x1C)); }
+QColor DayNightController::greenColor() const     { return blend(QColor(0x2E, 0xD1, 0x6A), QColor(0x29, 0xB8, 0x5E)); }
+QColor DayNightController::blueColor() const      { return blend(QColor(0x3D, 0x8B, 0xFF), QColor(0x36, 0x7C, 0xE8)); }
+QColor DayNightController::displayColor() const   { return blend(QColor(0xF4, 0xF6, 0xF9), QColor(0xD8, 0xDD, 0xE4)); }
+QColor DayNightController::trackColor() const     { return blend(QColor(0x1C, 0x21, 0x28), QColor(0x15, 0x19, 0x1F)); }
+QColor DayNightController::subtleColor() const    { return blend(QColor(0x3A, 0x41, 0x4B), QColor(0x2E, 0x34, 0x3C)); }

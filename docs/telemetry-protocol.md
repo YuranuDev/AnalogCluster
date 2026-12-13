@@ -47,7 +47,19 @@
 | `intakeAirTemp` | °C | 吸気温 |
 | `fuel` | % | 0～100 |
 | `gear` | — | -1=R, 0=N, 1～ |
-| `headlight` | 0/1 | 昼夜モード AUTO の連動用 (bool も可) |
+| `headlight` | 0/1 | スモール/ロービーム。昼夜モード AUTO の連動用 (bool も可) |
+| `turnLeft` / `turnRight` | 0/1 | ウインカー。点滅はクラスター側で行うので「作動中=1」でよい |
+| `highBeam` | 0/1 | ハイビーム |
+| `checkEngine` | 0/1 | エンジン警告 (MIL) |
+| `oilPressure` | 0/1 | 油圧警告 (1 で赤点灯) |
+| `batteryVoltage` | V | 11.8 V 未満で注意、11.0 V 未満で充電警告 |
+| `abs` | 0/1 | ABS 警告 |
+| `traction` | 0/1 | トラクション/横滑り制御の作動中 (点滅表示) |
+| `parkingBrake` | 0/1 | パーキングブレーキ |
+| `seatbelt` | 0/1 | 運転席シートベルト未着用 |
+| `door` | 0/1 | 半ドア |
+| `tirePressure` | 0/1 | タイヤ空気圧警告 |
+| `pitLimiter` | 0/1 | ピットリミッター (ゲーム用) |
 
 範囲外の値 (例: 車速 400 km/h 超、水温 150°C 超) は「異常値」としてセンサー異常扱いになる。
 

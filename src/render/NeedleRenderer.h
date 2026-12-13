@@ -51,6 +51,8 @@ class NeedleRenderer : public QQuickItem
     Q_PROPERTY(double hubRadiusRatio MEMBER m_hubRadiusRatio NOTIFY appearanceChanged)
     Q_PROPERTY(bool hubVisible MEMBER m_hubVisible NOTIFY appearanceChanged)
     Q_PROPERTY(bool shadowVisible MEMBER m_shadowVisible NOTIFY appearanceChanged)
+    Q_PROPERTY(double innerRatio MEMBER m_innerRatio NOTIFY appearanceChanged)  // >0 で中心から離れた「浮いた針」(根元の半径比)
+    Q_PROPERTY(double glowRatio MEMBER m_glowRatio NOTIFY appearanceChanged)    // >0 で影の代わりに柔らかい光 (広がり半径比)
 
     // 動特性
     Q_PROPERTY(double riseFrequency MEMBER m_riseOmega NOTIFY dynamicsChanged)  // rad/s (値が増える方向)
@@ -116,6 +118,8 @@ private:
     double m_hubRadiusRatio = 0.075;
     bool m_hubVisible = true;
     bool m_shadowVisible = true;
+    double m_innerRatio = 0.0;
+    double m_glowRatio = 0.0;
 
     double m_riseOmega = 16.0;
     double m_fallOmega = 11.0;

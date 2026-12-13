@@ -21,6 +21,7 @@ namespace {
 constexpr int kHandshakeResponseSize = 408;
 constexpr int kCarInfoMinSize = 80;
 constexpr int kOffsetSpeedKmh = 8;
+constexpr int kOffsetTcInAction = 22;  // bool isTcInAction
 constexpr int kOffsetEngineRpm = 68;
 constexpr int kOffsetGear = 76;
 constexpr qint64 kRxTimeoutMs = 1500;
@@ -67,7 +68,7 @@ QString AcUdpDataSource::name() const
 void AcUdpDataSource::start()
 {
     // このソースが提供できるのは 3 信号だけ。それ以外は「非対応」になる。
-    emit capabilitiesChanged({int(SignalId::Speed), int(SignalId::Rpm), int(SignalId::Gear)});
+    emit capabilitiesChanged({int(SignalId::Speed), int(SignalId::Rpm), int(SignalId::Gear), int(SignalId::Traction)});
     emit linkStateChanged(false);
 
     m_host = QHostAddress(m_hostName);
@@ -176,6 +177,7 @@ void AcUdpDataSource::handleCarInfo(const QByteArray &data)
     emit sampleReady(SignalId::Speed, speed, now);
     emit sampleReady(SignalId::Rpm, rpm, now);
     emit sampleReady(SignalId::Gear, double(gear - 1), now); // 0=R,1=N,2=1速 → -1,0,1
+    emit sampleReady(SignalId::Traction, p[kOffsetTcInAction] ? 1.0 : 0.0, now);
 }
 
 void AcUdpDataSource::setLink(bool up)

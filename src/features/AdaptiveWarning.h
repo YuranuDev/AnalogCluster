@@ -27,6 +27,11 @@ class AdaptiveWarning : public QObject
     Q_PROPERTY(int intakeTempLevel READ intakeTempLevel NOTIFY levelsChanged)
     Q_PROPERTY(int boostLevel READ boostLevel NOTIFY levelsChanged)
     Q_PROPERTY(int fuelLevel READ fuelLevel NOTIFY levelsChanged)
+    Q_PROPERTY(int oilPressureLevel READ oilPressureLevel NOTIFY levelsChanged)
+    Q_PROPERTY(int checkEngineLevel READ checkEngineLevel NOTIFY levelsChanged)
+    Q_PROPERTY(int chargeLevel READ chargeLevel NOTIFY levelsChanged)
+    Q_PROPERTY(int absLevel READ absLevel NOTIFY levelsChanged)
+    Q_PROPERTY(int tirePressureLevel READ tirePressureLevel NOTIFY levelsChanged)
     Q_PROPERTY(int sensorLevel READ sensorLevel NOTIFY levelsChanged)
     Q_PROPERTY(int commLevel READ commLevel NOTIFY levelsChanged)
     Q_PROPERTY(double boostLimitKpa READ boostLimitKpa WRITE setBoostLimitKpa NOTIFY boostLimitKpaChanged)
@@ -38,6 +43,11 @@ public:
     int intakeTempLevel() const { return levelAt(1); }
     int boostLevel() const { return levelAt(2); }
     int fuelLevel() const { return levelAt(3); }
+    int oilPressureLevel() const { return levelAt(4); }
+    int checkEngineLevel() const { return levelAt(5); }
+    int chargeLevel() const { return levelAt(6); }
+    int absLevel() const { return levelAt(7); }
+    int tirePressureLevel() const { return levelAt(8); }
     int sensorLevel() const { return m_sensorLevel; }
     int commLevel() const { return m_commLevel; }
     double boostLimitKpa() const { return m_boostLimit; }

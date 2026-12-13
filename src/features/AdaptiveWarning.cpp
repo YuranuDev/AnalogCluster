@@ -90,6 +90,43 @@ AdaptiveWarning::AdaptiveWarning(VehicleData *vehicle, WarningMemory *memory, QO
     };
     m_rules.append(fuel);
 
+    // 4～8: 警告灯 (0/1 のフラグ信号)。warnLevel=2 は赤 (即停車レベル)、1 はアンバー。
+    auto flag = [&](const char *code, VehicleSignal *sig, int warnLevel, const QString &text, int debounceMs) {
+        Rule r;
+        r.code = QString::fromLatin1(code);
+        r.signal = sig;
+        r.cautionOn = constant(0.5);
+        r.cautionOff = constant(0.5);
+        r.warnOn = constant(warnLevel >= 2 ? 0.5 : 2.0);
+        r.warnOff = constant(warnLevel >= 2 ? 0.5 : 2.0);
+        r.debounceMs = debounceMs;
+        r.message = [text](int, double) { return text; };
+        m_rules.append(r);
+    };
+    flag("OIL_PRESSURE", vehicle->signalByKey(QStringLiteral("oilPressure")), 2,
+         QStringLiteral("油圧低下  直ちにエンジンを停止してください"), 300);
+    flag("CHECK_ENGINE", vehicle->signalByKey(QStringLiteral("checkEngine")), 1,
+         QStringLiteral("エンジン警告灯が点灯しています"), 500);
+
+    // 6: 充電系統 (バッテリー電圧の下限側)
+    Rule charge;
+    charge.code = QStringLiteral("CHARGE");
+    charge.signal = vehicle->signalByKey(QStringLiteral("batteryVoltage"));
+    charge.lowSide = true;
+    charge.cautionOn = constant(11.8);
+    charge.cautionOff = constant(12.2);
+    charge.warnOn = constant(11.0);
+    charge.warnOff = constant(11.4);
+    charge.debounceMs = 3000; // セルモーター回転中の電圧降下は無視
+    charge.message = [](int level, double v) {
+        return (level >= 2 ? QStringLiteral("充電系統異常 %1 V") : QStringLiteral("バッテリー電圧低下 %1 V")).arg(v, 0, 'f', 1);
+    };
+    m_rules.append(charge);
+
+    flag("ABS", vehicle->signalByKey(QStringLiteral("abs")), 1, QStringLiteral("ABS 警告灯が点灯しています"), 500);
+    flag("TIRE_PRESSURE", vehicle->signalByKey(QStringLiteral("tirePressure")), 1,
+         QStringLiteral("タイヤ空気圧が低下しています"), 1000);
+
     m_startMono = Clock::monoMs();
     m_timer.setInterval(100);
     connect(&m_timer, &QTimer::timeout, this, &AdaptiveWarning::evaluate);
@@ -129,12 +166,18 @@ int AdaptiveWarning::hysteresis(int current, double v, const Rule &r)
 void AdaptiveWarning::evaluate()
 {
     const qint64 now = Clock::monoMs();
-    const int before[] = {coolantLevel(), intakeTempLevel(), boostLevel(), fuelLevel(), m_sensorLevel, m_commLevel};
+    auto snapshot = [this] {
+        QVector<int> v;
+        for (const Rule &r : std::as_const(m_rules))
+            v.append(r.level);
+        v << m_sensorLevel << m_commLevel;
+        return v;
+    };
+    const QVector<int> before = snapshot();
     for (Rule &r : m_rules)
         evaluateRule(r, now);
     evaluateSignals(now);
-    const int after[] = {coolantLevel(), intakeTempLevel(), boostLevel(), fuelLevel(), m_sensorLevel, m_commLevel};
-    if (!std::equal(std::begin(before), std::end(before), std::begin(after)))
+    if (snapshot() != before)
         emit levelsChanged();
 }
 

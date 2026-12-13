@@ -12,7 +12,8 @@ Assetto Corsa → AnalogCluster テレメトリーブリッジ
 
 送信内容 (docs/telemetry-protocol.md):
     speed / rpm / gear / fuel(%) / intakePressure(kPa, ターボ車のみ) と、車名・最高回転
-Assetto Corsa の共有メモリには水温・吸気温・ライト信号がないため、これらは「非対応」として通知する。
+ピットリミッター・タイヤ空気圧低下 (14 psi 未満) の表示灯も送る。
+Assetto Corsa の共有メモリには水温・吸気温・ライト・エンジン警告などがないため、これらは「非対応」として通知する。
 """
 
 import argparse
@@ -172,7 +173,7 @@ def build_packet(seq, phys, gfx, stat, stalled):
         state = "paused"  # LIVE 表示でも物理が止まっている (ロード中・ウィンドウ切替など)
 
     has_turbo = stat.maxTurboBoost > 0.0
-    caps = ["speed", "rpm", "gear"]
+    caps = ["speed", "rpm", "gear", "pitLimiter", "tirePressure"]
     if stat.maxFuel > 0.0:
         caps.append("fuel")
     if has_turbo:
@@ -196,6 +197,9 @@ def build_packet(seq, phys, gfx, stat, stalled):
             d["fuel"] = round(max(0.0, min(100.0, phys.fuel / stat.maxFuel * 100.0)), 1)
         if has_turbo:
             d["intakePressure"] = round(phys.turboBoost * 100.0, 1)  # bar → kPa
+        d["pitLimiter"] = 1 if phys.pitLimiterOn else 0
+        # パンク・極端な低圧 (psi)。AC では通常 20～35 psi
+        d["tirePressure"] = 1 if min(phys.wheelsPressure) < 14.0 else 0
         pkt["d"] = d
     return pkt
 

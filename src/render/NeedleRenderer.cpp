@@ -349,7 +349,17 @@ QSGNode *NeedleRenderer::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *
         m_geometryDirty = false;
         const double feather = 1.0;
         QVector<Station> st;
-        if (m_style == Main) {
+        if (m_style == Main && m_innerRatio > 0.0) {
+            // 浮いた針: 根元 (inner) から先端まで。根元は丸めずにフェザーで消す
+            const double len = r * m_lengthRatio;
+            const double in = r * m_innerRatio;
+            const double baseW = r * m_widthRatio * 0.5;
+            const double tipW = r * m_tipWidthRatio * 0.5;
+            st = {{-in + feather * 2.0, baseW * 0.6, 0.0},
+                  {-in, baseW, 1.0},
+                  {-len, tipW, 1.0},
+                  {-len - feather * 1.5, tipW * 0.5, 0.0}};
+        } else if (m_style == Main) {
             const double len = r * m_lengthRatio;
             const double tail = r * m_tailRatio;
             const double baseW = r * m_widthRatio * 0.5;
@@ -360,10 +370,10 @@ QSGNode *NeedleRenderer::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *
                   {-len, tipW, 1.0},
                   {-len - feather * 1.5, tipW * 0.5, 0.0}};
         } else {
-            // ピークホールドマーカー: 外周の小さなくさび
-            const double outer = r * 0.90;
-            const double inner = r * 0.78;
-            const double w = r * 0.022;
+            // ピークホールドマーカー: トラックの外側に置く細い刻み (針と見間違えない大きさ)
+            const double outer = r * 0.955;
+            const double inner = r * 0.885;
+            const double w = r * 0.010;
             st = {{-outer - feather, w, 0.0},
                   {-outer, w, 1.0},
                   {-inner, w * 0.12, 1.0},
@@ -374,7 +384,16 @@ QSGNode *NeedleRenderer::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *
         buildRibbon(needleG->geometry(), st, feather, shade(m_color, 0.95), shade(m_color, 1.18), shade(m_color, 0.62));
         needleG->markDirty(QSGNode::DirtyGeometry);
 
-        if (m_shadowVisible && m_style == Main) {
+        if (m_glowRatio > 0.0 && m_style == Main) {
+            // 光: 針と同じ形を太らせ、大きなフェザーで周囲に滲ませる
+            QVector<Station> gl = st;
+            const double grow = r * m_glowRatio * 0.15;
+            for (Station &k : gl)
+                k.halfW += grow;
+            QColor glow = m_color;
+            glow.setAlphaF(0.16f);
+            buildRibbon(shadowG->geometry(), gl, std::max(2.0, r * m_glowRatio), glow, glow, glow);
+        } else if (m_shadowVisible && m_style == Main) {
             QVector<Station> sh = st;
             const QColor black(0, 0, 0, 120);
             buildRibbon(shadowG->geometry(), sh, std::max(2.0, r * 0.018), black, black, black);
@@ -399,7 +418,10 @@ QSGNode *NeedleRenderer::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *
 
     // 影は光源 (左上) と反対側の固定方向にずらす
     QMatrix4x4 ms;
-    ms.translate(float(c.x() + r * 0.012), float(c.y() + r * 0.022));
+    if (m_glowRatio > 0.0)
+        ms.translate(float(c.x()), float(c.y())); // 光はずらさない
+    else
+        ms.translate(float(c.x() + r * 0.012), float(c.y() + r * 0.022));
     ms.rotate(float(m_angle), 0.0f, 0.0f, 1.0f);
     shadowT->setMatrix(ms);
 

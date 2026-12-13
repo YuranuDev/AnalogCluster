@@ -1,7 +1,7 @@
 import QtQuick
 import AnalogCluster
 
-// トリップ情報と警告メッセージの表示窓
+// 情報カード: 警告メッセージ / ODO・TRIP / ピークホールド
 Item {
     id: root
 
@@ -9,6 +9,7 @@ Item {
     readonly property WarningMemory memory: Cluster.warningMemory
     readonly property bool hasMessage: memory.activeCount > 0 && memory.topMessage.length > 0
     readonly property PeakHold peak: Cluster.peakHold
+    readonly property color severityColor: memory.topSeverity >= 2 ? Cluster.dayNight.redColor : Cluster.dayNight.amberColor
 
     function toggleTrip() { showTripB = !showTripB }
     function resetTrip() {
@@ -18,110 +19,93 @@ Item {
             Cluster.vehicle.resetTripA()
     }
 
-    function pad(num, width) {
-        let s = Math.floor(num).toString()
-        while (s.length < width)
-            s = "0" + s
-        return s
-    }
-
     Rectangle {
         anchors.fill: parent
-        radius: 8
+        radius: Style.cardRadius
         color: Style.panelColor
-        border.color: Style.panelBorder
-        border.width: 2
+        border.color: root.hasMessage ? Qt.rgba(root.severityColor.r, root.severityColor.g, root.severityColor.b, 0.55)
+                                      : Style.panelBorder
+        border.width: 1
+        Behavior on border.color { ColorAnimation { duration: 250 } }
     }
 
     Column {
         anchors.fill: parent
-        anchors.margins: 16
-        spacing: 6
+        anchors.margins: 18
+        spacing: 10
         opacity: Cluster.brightness.displayOpacity
 
-        // 1行目: 警告メッセージ (なければ ODO)
-        Item {
+        // 警告メッセージ
+        Row {
+            visible: root.hasMessage
             width: parent.width
-            height: 40
-            Text {
-                anchors.fill: parent
-                visible: root.hasMessage
-                text: root.memory.topMessage
-                color: root.memory.topSeverity >= 2 ? Cluster.dayNight.redColor : Cluster.dayNight.amberColor
-                font.family: Style.uiFont
-                font.pixelSize: 24
-                fontSizeMode: Text.HorizontalFit
-                minimumPixelSize: 14
-                elide: Text.ElideRight
-                verticalAlignment: Text.AlignVCenter
-                horizontalAlignment: Text.AlignHCenter
+            spacing: 10
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 8; height: 8; radius: 4
+                color: root.severityColor
             }
-            Row {
-                anchors.centerIn: parent
-                visible: !root.hasMessage
-                spacing: 12
+            Text {
+                width: parent.width - 18
+                text: root.memory.topMessage
+                color: root.severityColor
+                font.family: Style.uiFont
+                font.pixelSize: 20
+                elide: Text.ElideRight
+            }
+        }
+
+        // ODO / TRIP
+        Row {
+            width: parent.width
+            Column {
+                width: parent.width / 2
                 Text {
-                    anchors.baseline: odo.baseline
                     text: "ODO"
                     color: Cluster.dayNight.legendColor
                     font.family: Style.gaugeFont
-                    font.pixelSize: 18
+                    font.pixelSize: 13
+                    font.letterSpacing: 2
                 }
                 Text {
-                    id: odo
-                    text: root.pad(Cluster.vehicle.odometerKm, 6)
+                    text: Math.floor(Cluster.vehicle.odometerKm).toLocaleString(Qt.locale("en_US"), "f", 0) + " km"
                     color: Cluster.dayNight.displayColor
-                    font.family: Style.digitFont
-                    font.pixelSize: 30
+                    font.family: Style.numberFont
+                    font.pixelSize: 26
+                    font.weight: Font.Light
                 }
+            }
+            Column {
+                width: parent.width / 2
                 Text {
-                    anchors.baseline: odo.baseline
-                    text: "km"
+                    text: root.showTripB ? "TRIP B" : "TRIP A"
                     color: Cluster.dayNight.legendColor
                     font.family: Style.gaugeFont
-                    font.pixelSize: 18
+                    font.pixelSize: 13
+                    font.letterSpacing: 2
+                }
+                Text {
+                    text: (root.showTripB ? Cluster.vehicle.tripBKm : Cluster.vehicle.tripAKm).toFixed(1) + " km"
+                    color: Cluster.dayNight.displayColor
+                    font.family: Style.numberFont
+                    font.pixelSize: 26
+                    font.weight: Font.Light
                 }
             }
         }
 
-        // 2行目: TRIP
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 12
-            Text {
-                anchors.baseline: trip.baseline
-                text: root.showTripB ? "TRIP B" : "TRIP A"
-                color: Cluster.dayNight.legendColor
-                font.family: Style.gaugeFont
-                font.pixelSize: 18
-            }
-            Text {
-                id: trip
-                text: (root.showTripB ? Cluster.vehicle.tripBKm : Cluster.vehicle.tripAKm).toFixed(1)
-                color: Cluster.dayNight.displayColor
-                font.family: Style.digitFont
-                font.pixelSize: 30
-            }
-            Text {
-                anchors.baseline: trip.baseline
-                text: "km"
-                color: Cluster.dayNight.legendColor
-                font.family: Style.gaugeFont
-                font.pixelSize: 18
-            }
-        }
-
-        // 3行目: ピークホールド
+        // ピークホールド
         Text {
+            visible: !root.hasMessage
             width: parent.width
-            horizontalAlignment: Text.AlignHCenter
             color: Cluster.dayNight.legendColor
             font.family: Style.gaugeFont
-            font.pixelSize: 17
-            text: "PEAK  "
-                  + (root.peak.hasRpm ? Math.round(root.peak.maxRpm / 10) * 10 : "----") + " r/min   "
-                  + (root.peak.hasSpeed ? Math.round(root.peak.maxSpeed) : "---") + " km/h   "
-                  + (root.peak.hasBoost ? (root.peak.maxBoost * 0.0101972).toFixed(2) : "-.--") + " kg/cm²"
+            font.pixelSize: 14
+            elide: Text.ElideRight
+            text: "PEAK   "
+                  + (root.peak.hasRpm ? (Math.round(root.peak.maxRpm / 10) * 10).toLocaleString(Qt.locale("en_US"), "f", 0) : "–") + " rpm   ·   "
+                  + (root.peak.hasSpeed ? Math.round(root.peak.maxSpeed) : "–") + " km/h   ·   "
+                  + (root.peak.hasBoost ? (root.peak.maxBoost * 0.0101972).toFixed(2) : "–") + " kg/cm²"
         }
     }
 }

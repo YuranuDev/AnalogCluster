@@ -16,7 +16,21 @@ enum class SignalId : int {
     IntakeAirTemp,   // °C
     FuelLevel,       // %
     Gear,            // -1:R 0:N 1..n
-    Headlight,       // 0/1 (車両ライト信号)
+    Headlight,       // 0/1 (車両ライト信号 = スモール/ロービーム)
+    // ---- 警告灯・表示灯 (0/1。BatteryVoltage のみ V) ----
+    TurnLeft,
+    TurnRight,
+    HighBeam,
+    CheckEngine,     // エンジン警告 (MIL)
+    OilPressure,     // 油圧警告
+    BatteryVoltage,  // V (充電警告はしきい値で判定)
+    Abs,             // ABS 警告
+    Traction,        // トラクション/横滑り制御 作動中
+    ParkingBrake,
+    Seatbelt,        // 運転席シートベルト未着用
+    Door,            // 半ドア
+    TirePressure,    // タイヤ空気圧警告
+    PitLimiter,      // ピットリミッター (ゲーム用)
     Count
 };
 Q_ENUM_NS(SignalId)
@@ -32,6 +46,19 @@ inline QString keyFor(SignalId id)
     case SignalId::FuelLevel:      return QStringLiteral("fuel");
     case SignalId::Gear:           return QStringLiteral("gear");
     case SignalId::Headlight:      return QStringLiteral("headlight");
+    case SignalId::TurnLeft:       return QStringLiteral("turnLeft");
+    case SignalId::TurnRight:      return QStringLiteral("turnRight");
+    case SignalId::HighBeam:       return QStringLiteral("highBeam");
+    case SignalId::CheckEngine:    return QStringLiteral("checkEngine");
+    case SignalId::OilPressure:    return QStringLiteral("oilPressure");
+    case SignalId::BatteryVoltage: return QStringLiteral("batteryVoltage");
+    case SignalId::Abs:            return QStringLiteral("abs");
+    case SignalId::Traction:       return QStringLiteral("traction");
+    case SignalId::ParkingBrake:   return QStringLiteral("parkingBrake");
+    case SignalId::Seatbelt:       return QStringLiteral("seatbelt");
+    case SignalId::Door:           return QStringLiteral("door");
+    case SignalId::TirePressure:   return QStringLiteral("tirePressure");
+    case SignalId::PitLimiter:     return QStringLiteral("pitLimiter");
     case SignalId::Count:          break;
     }
     return {};

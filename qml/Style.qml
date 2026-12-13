@@ -1,25 +1,26 @@
 pragma Singleton
 import QtQuick
 
-// フォントと共通寸法
+// フォントと共通の見た目
 QtObject {
     id: style
 
-    // 文字盤用: 細めのコンデンスド・サンセリフを優先 (80～90年代の計器の書体に近いもの)
-    readonly property string gaugeFont: pick(["Barlow Semi Condensed", "Barlow Condensed", "D-DIN Condensed",
-                                              "DIN 1451 Mittelschrift", "DejaVu Sans Condensed",
-                                              "Liberation Sans Narrow", "Arial Narrow"], "Sans Serif")
-    // デジタル表示用: 7セグ書体があれば液晶風に表示する
-    readonly property string segmentFont: pick(["DSEG7 Classic", "DSEG7 Classic Mini"], "")
-    readonly property bool hasSegmentFont: segmentFont.length > 0
-    readonly property string digitFont: hasSegmentFont ? segmentFont
-                                                       : pick(["DejaVu Sans Mono", "Liberation Mono"], "Monospace")
-    // 診断・設定画面用 (日本語)
+    // 目盛り・ラベル: すっきりしたサンセリフ
+    readonly property string gaugeFont: pick(["Inter", "Barlow", "Barlow Semi Condensed", "Noto Sans",
+                                              "DejaVu Sans", "Liberation Sans"], "Sans Serif")
+    // 大きな数字 (速度・ギア・回転数): 少し詰まった書体を細いウェイトで
+    readonly property string numberFont: pick(["Barlow Semi Condensed", "Barlow", "Inter Display", "Inter",
+                                               "Noto Sans", "DejaVu Sans Condensed", "DejaVu Sans"], "Sans Serif")
+    // 互換用 (診断画面・メッセージ欄の数字)
+    readonly property bool hasSegmentFont: false
+    readonly property string digitFont: numberFont
+    // 診断・設定画面・メッセージ (日本語)
     readonly property string uiFont: pick(["Noto Sans CJK JP", "Noto Sans JP", "IPAexGothic", "IPAGothic",
-                                           "VL Gothic", "Source Han Sans JP"], "Sans Serif")
+                                           "VL Gothic", "Source Han Sans JP", "Yu Gothic UI", "Meiryo"], "Sans Serif")
 
-    readonly property color panelColor: "#050505"
-    readonly property color panelBorder: "#1d1d1f"
+    readonly property color panelColor: "#0d1015"
+    readonly property color panelBorder: "#1d232b"
+    readonly property real cardRadius: 14
 
     function pick(list, fallback) {
         const families = Qt.fontFamilies()

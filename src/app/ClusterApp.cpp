@@ -254,6 +254,13 @@ void ClusterApp::simToggleHeadlight()
     invokeOnSim([sim = m_sim] { sim->toggleHeadlight(); });
 }
 
+void ClusterApp::simToggleLamp(const QString &key)
+{
+    const int id = m_vehicle->idForKey(key);
+    if (id >= 0)
+        invokeOnSim([sim = m_sim, id] { sim->toggleForcedLamp(id); });
+}
+
 void ClusterApp::simClearInjections()
 {
     invokeOnSim([sim = m_sim] { sim->clearInjections(); });

@@ -25,6 +25,20 @@ VehicleData::VehicleData(QObject *parent)
     add(SignalId::FuelLevel,      QStringLiteral("燃料残量"), QStringLiteral("%"),     0.0,   100.0, 5000);
     add(SignalId::Gear,           QStringLiteral("ギア"),     QString(),             -1.0,    10.0, 1000);
     add(SignalId::Headlight,      QStringLiteral("ライト信号"), QString(),             0.0,     1.0, 5000);
+    // 警告灯・表示灯 (0/1)
+    add(SignalId::TurnLeft,       QStringLiteral("左ウインカー"), QString(),            0.0,     1.0, 2000);
+    add(SignalId::TurnRight,      QStringLiteral("右ウインカー"), QString(),            0.0,     1.0, 2000);
+    add(SignalId::HighBeam,       QStringLiteral("ハイビーム"),   QString(),            0.0,     1.0, 3000);
+    add(SignalId::CheckEngine,    QStringLiteral("エンジン警告"), QString(),            0.0,     1.0, 5000);
+    add(SignalId::OilPressure,    QStringLiteral("油圧警告"),     QString(),            0.0,     1.0, 3000);
+    add(SignalId::BatteryVoltage, QStringLiteral("バッテリー電圧"), QStringLiteral("V"), 0.0,    30.0, 5000);
+    add(SignalId::Abs,            QStringLiteral("ABS 警告"),     QString(),            0.0,     1.0, 3000);
+    add(SignalId::Traction,       QStringLiteral("トラクション制御"), QString(),        0.0,     1.0, 1000);
+    add(SignalId::ParkingBrake,   QStringLiteral("パーキングブレーキ"), QString(),      0.0,     1.0, 3000);
+    add(SignalId::Seatbelt,       QStringLiteral("シートベルト"), QString(),            0.0,     1.0, 3000);
+    add(SignalId::Door,           QStringLiteral("半ドア"),       QString(),            0.0,     1.0, 3000);
+    add(SignalId::TirePressure,   QStringLiteral("タイヤ空気圧"), QString(),            0.0,     1.0, 5000);
+    add(SignalId::PitLimiter,     QStringLiteral("ピットリミッター"), QString(),        0.0,     1.0, 3000);
 
     connect(gearPosition(), &VehicleSignal::valueChanged, this, &VehicleData::gearTextChanged);
     connect(speed(), &VehicleSignal::sampleAccepted, this, &VehicleData::integrateDistance);
@@ -57,6 +71,12 @@ VehicleSignal *VehicleData::signal(SignalId id) const
 {
     const int i = static_cast<int>(id);
     return (i >= 0 && i < m_signals.size()) ? m_signals[i] : nullptr;
+}
+
+VehicleSignal *VehicleData::signalByKey(const QString &key) const
+{
+    const int id = Vehicle::idForKey(key);
+    return id >= 0 ? signal(static_cast<SignalId>(id)) : nullptr;
 }
 
 int VehicleData::idForKey(const QString &key) const

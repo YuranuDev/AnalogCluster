@@ -74,8 +74,10 @@ OverlayPanel {
 
         ListView {
             width: parent.width
-            height: 8 * 48
-            interactive: false
+            height: 10 * 40
+            clip: true          // 信号数が多いのでスクロール
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOn }
             model: Cluster.diagnostics
             delegate: Row {
                 id: row
@@ -92,7 +94,7 @@ OverlayPanel {
                 required property int faultCount
                 required property string reason
 
-                height: 48
+                height: 40
                 readonly property var cells: [
                     name, statusText, category, valueText + (unit.length ? " " + unit : ""),
                     ageText, rateText, lastUpdate, updateCount, faultCount, reason
@@ -102,7 +104,7 @@ OverlayPanel {
                     Text {
                         required property int index
                         width: root.columns[index].width
-                        height: 48
+                        height: 40
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
                         text: row.cells[index]
@@ -135,6 +137,12 @@ OverlayPanel {
             Button { text: "吸気温センサー断線";     onClicked: Cluster.simToggleSensorFault("intakeAirTemp") }
             Button { text: "オーバーヒート [F9]";    onClicked: Cluster.simSetScenario(1) }
             Button { text: "オーバーブースト [F10]"; onClicked: Cluster.simSetScenario(2) }
+            Button { text: "油圧警告";               onClicked: Cluster.simToggleLamp("oilPressure") }
+            Button { text: "エンジン警告";           onClicked: Cluster.simToggleLamp("checkEngine") }
+            Button { text: "充電警告 (低電圧)";      onClicked: Cluster.simToggleLamp("batteryVoltage") }
+            Button { text: "ABS";                    onClicked: Cluster.simToggleLamp("abs") }
+            Button { text: "タイヤ空気圧";           onClicked: Cluster.simToggleLamp("tirePressure") }
+            Button { text: "ハザード";               onClicked: { Cluster.simToggleLamp("turnLeft"); Cluster.simToggleLamp("turnRight") } }
             Button { text: "すべて解除 [F12]";       onClicked: Cluster.simClearInjections() }
         }
     }

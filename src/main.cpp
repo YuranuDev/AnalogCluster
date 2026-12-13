@@ -84,7 +84,7 @@ int main(int argc, char *argv[])
     loadFonts();
 
     // ClusterApp はエンジンより先に生成し、後に破棄する
-    ClusterApp cluster;
+    ClusterApp cluster(nullptr);
     ClusterApp::setInstance(&cluster);
     {
         ClusterApp::SourceType type = cluster.sourceType();

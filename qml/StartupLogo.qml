@@ -21,23 +21,24 @@ Item {
             text: "ANALOG CLUSTER"
             color: Cluster.dayNight.scaleColor
             font.family: Style.gaugeFont
-            font.pixelSize: 64
-            font.weight: Font.DemiBold
-            font.letterSpacing: 14
+            font.pixelSize: 56
+            font.weight: Font.Light
+            font.letterSpacing: 18
         }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 520
+            width: 120
             height: 2
-            color: Cluster.dayNight.needleColor
+            radius: 1
+            color: Cluster.dayNight.accentColor
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "ELECTRONIC INSTRUMENTATION"
+            text: "DIGITAL INSTRUMENT CLUSTER"
             color: Cluster.dayNight.legendColor
             font.family: Style.gaugeFont
-            font.pixelSize: 22
-            font.letterSpacing: 8
+            font.pixelSize: 16
+            font.letterSpacing: 10
         }
     }
 }

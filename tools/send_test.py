@@ -28,7 +28,10 @@ def main():
 
     caps = ["speed", "rpm", "gear", "fuel", "intakePressure"]
     if args.profile == "full":
-        caps += ["coolant", "intakeAirTemp", "headlight"]
+        caps += ["coolant", "intakeAirTemp", "headlight", "turnLeft", "turnRight", "highBeam", "checkEngine",
+                 "oilPressure", "batteryVoltage", "abs", "traction", "parkingBrake", "seatbelt", "door", "tirePressure"]
+    else:
+        caps += ["pitLimiter", "tirePressure"]
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
@@ -57,6 +60,19 @@ def main():
                        "coolant": 88.0,
                        "intakeAirTemp": 35.0,
                        "headlight": 0,
+                       "turnLeft": 1 if (t % 10) < 3 else 0,
+                       "turnRight": 0,
+                       "highBeam": 1 if phase > 0.7 else 0,
+                       "checkEngine": 1 if (t % 30) > 25 else 0,
+                       "oilPressure": 0,
+                       "batteryVoltage": 14.1,
+                       "abs": 0,
+                       "traction": 1 if gear <= 2 and rpm > 5000 else 0,
+                       "parkingBrake": 1 if phase < 0.05 else 0,
+                       "seatbelt": 1 if t < 8 else 0,
+                       "door": 0,
+                       "tirePressure": 0,
+                       "pitLimiter": 0,
                    }}
             pkt["d"] = {k: v for k, v in pkt["d"].items() if k in caps}
             if time.monotonic() - last_meta > 1.0:

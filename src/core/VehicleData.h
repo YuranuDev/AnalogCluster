@@ -43,6 +43,8 @@ public:
     VehicleSignal *signal(Vehicle::SignalId id) const;
     const QVector<VehicleSignal *> &signalList() const { return m_signals; }
     int idForKey(const QString &key) const;
+    // QML 用: キー (docs/telemetry-protocol.md) から信号を取得
+    Q_INVOKABLE VehicleSignal *signalByKey(const QString &key) const;
 
     VehicleSignal *speed() const { return signal(Vehicle::SignalId::Speed); }
     VehicleSignal *rpm() const { return signal(Vehicle::SignalId::Rpm); }

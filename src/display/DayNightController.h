@@ -25,6 +25,11 @@ class DayNightController : public QObject
     Q_PROPERTY(QColor redColor READ redColor NOTIFY colorsChanged)
     Q_PROPERTY(QColor amberColor READ amberColor NOTIFY colorsChanged)
     Q_PROPERTY(QColor displayColor READ displayColor NOTIFY colorsChanged)
+    Q_PROPERTY(QColor accentColor READ accentColor NOTIFY colorsChanged)
+    Q_PROPERTY(QColor greenColor READ greenColor NOTIFY colorsChanged)
+    Q_PROPERTY(QColor blueColor READ blueColor NOTIFY colorsChanged)
+    Q_PROPERTY(QColor trackColor READ trackColor NOTIFY colorsChanged)
+    Q_PROPERTY(QColor subtleColor READ subtleColor NOTIFY colorsChanged)
 
 public:
     enum Mode { Auto, Day, Night };
@@ -47,6 +52,11 @@ public:
     QColor redColor() const;
     QColor amberColor() const;
     QColor displayColor() const;
+    QColor accentColor() const;
+    QColor greenColor() const;
+    QColor blueColor() const;
+    QColor trackColor() const;
+    QColor subtleColor() const;
 
     Q_INVOKABLE void cycleMode();
 

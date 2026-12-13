@@ -1,8 +1,9 @@
 import QtQuick
 import AnalogCluster
 
-// 1個のアナログメーター。
-// 層の順序: 文字盤 → 照明 → 目盛り → 付加表示 (警告帯・液晶窓など) → ピークマーカー → 針
+// 1個のメーター (モダン表示)。
+// 層の順序: 文字盤 (円盤・ヘアライン・トラック) → 目盛り → 値の帯 (ArcFill) → 付加表示 → ピークマーカー → 浮いた針
+// 中央は空けてあり、Tachometer / Speedometer などが大きな数字や警告灯を置く。
 Item {
     id: root
 
@@ -12,26 +13,58 @@ Item {
     readonly property bool invalid: !source || !source.valid
     readonly property real inputValue: invalid ? NaN : source.value * valueScale
     readonly property bool sweeping: Cluster.startup.active
-    // linuxfb などソフトウェア描画では Scene Graph のジオメトリ針が描けないため簡易針に切り替える
+    // linuxfb などソフトウェア描画では Scene Graph のジオメトリが描けないため簡易表示に切り替える
     readonly property bool softwareRendering: GraphicsInfo.api === GraphicsInfo.Software
 
-    // 外観
+    // 無効時に中央へ出す短い理由 ("" = 正常)
+    readonly property string statusText: {
+        if (sweeping || !invalid)
+            return ""
+        if (!source)
+            return "NO SIGNAL"
+        if (source.status === VehicleSignal.Unsupported)
+            return "N/A"
+        if (Cluster.vehicle.linkUp && !Cluster.vehicle.sourceLive)
+            return "PAUSED"
+        switch (source.status) {
+        case VehicleSignal.SensorFault:
+        case VehicleSignal.OutOfRange:
+            return "SENSOR"
+        case VehicleSignal.NoData:
+            return "WAIT"
+        default:
+            return "NO SIGNAL"
+        }
+    }
+
+    // ---- 外観 (半径比) ----
     property string legend
     property string subLegend
-    property real legendY: -0.30
-    property real legendSize: 0.065
-    property real numberSize: 0.12
-    property real labelInset: 0.22
-    property real outerRadius: 0.86
-    property real majorLength: 0.10
-    property real minorLength: 0.048
-    property real majorWidth: 0.016
-    property real minorWidth: 0.007
-    property real needleLength: 0.80
-    property real needleWidth: 0.026
-    property real needleTail: 0.17
-    property real hubRadius: 0.075
-    property var lampAngles: [-140, 140, 0]
+    property real legendY: 0.42
+    property real legendSize: 0.05
+    property real trackRadius: 0.86
+    property real trackWidth: 0.03
+    property real numberSize: 0.085
+    property real labelInset: 0.20
+    property real tickInset: 0.05
+    property real majorLength: 0.05
+    property real minorLength: 0.022
+    property real majorWidth: 0.009
+    property real minorWidth: 0.005
+    property int numberWeight: Font.Normal
+    property bool showNumbers: true
+    property bool showRing: true
+
+    // 針は目盛りとトラックの上だけを横切る短いポインター (数字には重ならない)
+    property real needleInner: 0.71
+    property real needleLength: 0.905
+    property real needleWidth: 0.022
+    property real needleGlow: 0.018
+
+    // 値の帯の色 (先端ほど明るい)。Tachometer はシフト段階で変える
+    property color fillStartColor: Qt.rgba(1, 1, 1, 0.04)
+    property color fillEndColor: Qt.rgba(1, 1, 1, 0.55)
+    property real fillTail: 0                          // 0 で全体グラデーション
 
     // 動特性
     property real riseFrequency: 16
@@ -41,12 +74,6 @@ Item {
     // ピークホールド
     property bool showPeak: false
     property real peakValue: NaN
-
-    // 無効表示プレート位置 (高さ比)
-    property real invalidPlateY: 0.60
-    property real invalidPlateWidth: 0.30
-    property real invalidPlateHeight: 0.055
-    property bool showInvalidPlate: true
 
     readonly property real displayValue: needle.displayValue
     readonly property real r: Math.min(width, height) / 2
@@ -62,14 +89,11 @@ Item {
         legendY: root.legendY
         legendSize: root.legendSize
         legendColor: Cluster.dayNight.legendColor
-    }
-
-    IlluminationRenderer {
-        anchors.fill: parent
-        color: Cluster.dayNight.backlightColor
-        lampAngles: root.lampAngles
-        opacity: Cluster.brightness.glowOpacity
-        visible: opacity > 0.01
+        trackColor: Cluster.dayNight.trackColor
+        trackRadius: root.trackRadius
+        trackWidth: root.trackWidth
+        showRing: root.showRing
+        opacity: Cluster.brightness.dialOpacity
     }
 
     ScaleRenderer {
@@ -77,17 +101,36 @@ Item {
         spec: root.spec
         fontFamily: Style.gaugeFont
         color: Cluster.dayNight.scaleColor
+        minorColor: Cluster.dayNight.subtleColor
         redColor: Cluster.dayNight.redColor
         cautionColor: Cluster.dayNight.amberColor
+        outerRadius: root.trackRadius
+        bandWidth: root.trackWidth
+        tickInset: root.tickInset
         numberSize: root.numberSize
+        numberWeight: root.numberWeight
+        showNumbers: root.showNumbers
         labelInset: root.labelInset
-        outerRadius: root.outerRadius
         majorLength: root.majorLength
         minorLength: root.minorLength
         majorWidth: root.majorWidth
         minorWidth: root.minorWidth
-        diffusion: 0.4 + 0.6 * Cluster.dayNight.nightFactor
+        diffusion: 0
         opacity: Cluster.brightness.scaleOpacity
+    }
+
+    ArcFillRenderer {
+        anchors.fill: parent
+        visible: !root.softwareRendering
+        spec: root.spec
+        value: root.invalid && !root.sweeping ? NaN : needle.displayValue
+        radiusRatio: root.trackRadius
+        widthRatio: root.trackWidth
+        startColor: root.fillStartColor
+        endColor: root.fillEndColor
+        redColor: Cluster.dayNight.redColor
+        tailLength: root.fillTail
+        opacity: Cluster.brightness.needleOpacity
     }
 
     Item {
@@ -95,49 +138,15 @@ Item {
         anchors.fill: parent
     }
 
-    // 信号が無効なときの表示。針は休止位置に落ち、ここで理由を示す。
-    WarningRenderer {
-        visible: root.showInvalidPlate && root.invalid && !root.sweeping
-        width: root.width * root.invalidPlateWidth
-        height: root.height * root.invalidPlateHeight
-        x: (root.width - width) / 2
-        y: root.height * root.invalidPlateY
-        mode: WarningRenderer.Lamp
-        active: true
-        fontFamily: Style.gaugeFont
-        readonly property bool unsupported: !!root.source && root.source.status === VehicleSignal.Unsupported
-        color: unsupported ? Cluster.dayNight.legendColor : Cluster.dayNight.amberColor
-        opacity: Cluster.brightness.lampOpacity * (unsupported ? 0.6 : 1.0)
-        text: {
-            if (!root.source)
-                return "NO SIGNAL"
-            if (root.source.status === VehicleSignal.Unsupported)
-                return "N/A"
-            // ゲームのポーズ・メニュー中
-            if (Cluster.vehicle.linkUp && !Cluster.vehicle.sourceLive)
-                return "PAUSED"
-            switch (root.source.status) {
-            case VehicleSignal.SensorFault:
-            case VehicleSignal.OutOfRange:
-                return "SENSOR"
-            case VehicleSignal.NoData:
-                return "WAIT"
-            default:
-                return "NO SIGNAL"
-            }
-        }
-    }
-
     NeedleRenderer {
-        id: peakNeedle
         anchors.fill: parent
         visible: root.showPeak && isFinite(root.peakValue) && !root.sweeping && !root.softwareRendering
         spec: root.spec
         needleStyle: NeedleRenderer.PeakMarker
         value: root.peakValue
         instant: true
-        color: Cluster.dayNight.redColor
-        opacity: Cluster.brightness.needleOpacity * 0.9
+        color: Cluster.dayNight.scaleColor
+        opacity: Cluster.brightness.needleOpacity * 0.6
     }
 
     NeedleRenderer {
@@ -150,42 +159,34 @@ Item {
                              : root.inputValue
         parked: !root.sweeping && root.invalid
         color: Cluster.dayNight.needleColor
+        innerRatio: root.needleInner
         lengthRatio: root.needleLength
         widthRatio: root.needleWidth
-        tailRatio: root.needleTail
-        hubRadiusRatio: root.hubRadius
+        tipWidthRatio: root.needleWidth * 0.35
+        glowRatio: root.needleGlow
+        hubVisible: false
+        shadowVisible: false
         riseFrequency: root.riseFrequency
         fallFrequency: root.fallFrequency
         damping: root.damping
-        opacity: Cluster.brightness.needleOpacity
+        // データが無いときは針を消す (休止位置に置いたままにしない)
+        readonly property bool hidden: root.invalid && !root.sweeping
+        opacity: hidden ? 0 : Cluster.brightness.needleOpacity
+        Behavior on opacity { NumberAnimation { duration: 250 } }
     }
 
     // ---- ソフトウェア描画用の簡易針 (GPU なしの linuxfb 向け) ----
     Item {
         anchors.fill: parent
-        visible: root.softwareRendering
+        visible: root.softwareRendering && !(root.invalid && !root.sweeping)
         opacity: Cluster.brightness.needleOpacity
 
-        // ピークマーカー
         Rectangle {
-            visible: root.showPeak && isFinite(root.peakValue) && !root.sweeping
-            width: Math.max(3, root.r * 0.03)
-            height: root.r * 0.12
-            x: root.width / 2 - width / 2
-            y: root.height / 2 - root.r * 0.90
-            color: Cluster.dayNight.redColor
-            transform: Rotation {
-                origin.x: root.r * 0.015
-                origin.y: root.r * 0.90
-                angle: root.spec ? root.spec.angleFor(root.peakValue) : 0
-            }
-        }
-
-        Rectangle {
-            width: Math.max(2, root.r * root.needleWidth)
-            height: root.r * (root.needleLength + root.needleTail)
-            radius: width / 2
-            x: root.width / 2 - width / 2
+            readonly property real w: Math.max(2, root.r * root.needleWidth)
+            width: w
+            height: root.r * (root.needleLength - root.needleInner)
+            radius: w / 2
+            x: root.width / 2 - w / 2
             y: root.height / 2 - root.r * root.needleLength
             color: Cluster.dayNight.needleColor
             antialiasing: true
@@ -194,16 +195,6 @@ Item {
                 origin.y: root.r * root.needleLength
                 angle: needle.displayAngle
             }
-        }
-
-        Rectangle {
-            width: root.r * root.hubRadius * 2
-            height: width
-            radius: width / 2
-            anchors.centerIn: parent
-            color: "#1c1c1e"
-            border.color: "#3a3a3c"
-            border.width: 1
         }
     }
 }

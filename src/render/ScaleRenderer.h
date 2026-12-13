@@ -3,6 +3,7 @@
 #include "GaugeLayerItem.h"
 
 #include <QColor>
+#include <QFont>
 
 // 目盛り・数字・レッドゾーン帯。透過照明された印刷インクを再現する。
 class ScaleRenderer : public GaugeLayerItem
@@ -23,6 +24,10 @@ class ScaleRenderer : public GaugeLayerItem
     Q_PROPERTY(double bandWidth MEMBER m_bandWidth NOTIFY propertiesChanged)       // レッドゾーン帯の太さ (半径比)
     Q_PROPERTY(double diffusion MEMBER m_diffusion NOTIFY propertiesChanged)       // 光の拡散 (0..1)
     Q_PROPERTY(bool showNumbers MEMBER m_showNumbers NOTIFY propertiesChanged)
+    Q_PROPERTY(double tickInset MEMBER m_tickInset NOTIFY propertiesChanged)        // トラック外周から目盛り外端までの距離 (半径比)
+    Q_PROPERTY(int numberWeight MEMBER m_numberWeight NOTIFY propertiesChanged)     // QFont::Weight (100～900)
+    Q_PROPERTY(QColor minorColor MEMBER m_minorColor NOTIFY propertiesChanged)      // 小目盛りの色 (無効色なら color)
+    Q_PROPERTY(bool showBands MEMBER m_showBands NOTIFY propertiesChanged)
 
 public:
     explicit ScaleRenderer(QQuickItem *parent = nullptr);
@@ -45,4 +50,8 @@ private:
     double m_bandWidth = 0.030;
     double m_diffusion = 1.0;
     bool m_showNumbers = true;
+    double m_tickInset = 0.0;
+    int m_numberWeight = QFont::DemiBold;
+    QColor m_minorColor;
+    bool m_showBands = true;
 };

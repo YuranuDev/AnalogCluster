@@ -1,8 +1,9 @@
 # AnalogCluster
 
-Qt 6 / C++20 / QML で作る、1980～90年代の日本車風アナログメーター調のフルデジタル・インストルメントクラスター。
+Qt 6 / C++20 / QML で作る、アナログメーターの形を残したモダンなフルデジタル・インストルメントクラスター。
 
-**外観は機械式アナログメーター、中身はデジタル。** 車両通信なしでも、内蔵シミュレーターで全機能が動作します。
+**形はアナログ、表現はモダン。** 細いトラックと値に合わせて伸びる光の帯、中心から浮いた短い針、中央の大きな数字、実車同様のアイコン式警告灯で構成しています。
+車両通信なしでも、内蔵シミュレーターで全機能が動作します。
 
 ---
 
@@ -78,6 +79,48 @@ Windows では OS 標準の描画先をそのまま使います。
 
 ## Assetto Corsa と接続する
 
+3 つの方法があります。**Custom Shaders Patch (CSP) を入れているなら A がおすすめ**です (取れる項目が最も多く、Python も不要)。
+
+| 項目 | A: CSP アプリ | B: Python ブリッジ | C: AC 直結 (UDP) |
+|---|---|---|---|
+| 車速・回転数・ギア | ○ | ○ | ○ |
+| ブースト (ターボ車) | ○ | ○ | — |
+| 燃料 | ○ | ○ | — |
+| 水温 (AC の近似値) | ○ | — | — |
+| ヘッドライト / ハイビーム | ○ | — | — |
+| ウインカー / ハザード | ○ | — | — |
+| トラクション制御作動 | ○ | — | ○ |
+| ピットリミッター | ○ | ○ | — |
+| パーキングブレーキ (サイドブレーキ) | ○ | — | — |
+| エンジン損傷 → エンジン警告 / ブロー → 油圧警告 | ○ | — | — |
+| タイヤ空気圧低下 | ○ | ○ | — |
+| レッドゾーン自動設定 | ○ | ○ | — |
+| 必要なもの | CSP | Python 3.8+ | なし |
+
+AC が提供しない項目 (シートベルト・半ドア・ABS 警告・充電など) はメーター上で薄い表示 / `N/A` になり、警告は出ません。
+CSP アプリの項目は CSP のバージョンによって増減します。読めた項目だけを自動で「対応」として送るので、診断画面 (D) で確認してください。
+
+### A: CSP アプリ (AnalogCluster Link)
+
+```
+[ゲームPC]  Assetto Corsa + CSP ── AnalogCluster Link (Lua アプリ) ──UDP 47610──▶ [クラスターPC] analog-cluster --source net
+```
+
+1. `tools/csp_app/dist/AnalogClusterLink.zip` を Content Manager のウィンドウにドラッグ&ドロップしてインストール
+   (作り直すときは `python tools/csp_app/make_zip.py`。手動なら `tools/csp_app/AnalogClusterLink` を `assettocorsa/apps/lua/` にコピー)
+2. クラスターPCで `analog-cluster --source net` (または設定画面でデータソースを「ネットワーク」に)
+3. ゲーム内のアプリ一覧から **AnalogCluster Link** を開き、送信先 IP にクラスターPCの IP を入力 (既定はブロードキャスト)
+4. ウィンドウを閉じても送信は続きます。状態・送信数・対応項目もこのウィンドウで確認できます
+5. クラスターPCのファイアウォールで UDP 47610 の受信を許可してください
+
+ゲームのポーズ・メニュー・リプレイ中はメーターに `PAUSED` と表示されます。
+ゲーム内の値の対応は次のとおりです。
+- エンジン警告: `engineLifeLeft` が 700 未満 (オーバーレブなどで損傷)。油圧警告: エンジンブロー (0)
+- ハイビーム: ヘッドライト点灯中かつロービームでない、またはパッシング中
+- ウインカー: CSP の点滅状態を 0.9 秒保持して「作動中」として送り、点滅はクラスター側で行う
+
+### B: Python ブリッジ (CSP なし)
+
 ```
 [ゲームPC (Windows)]                         [クラスターPC (Linux など)]
  Assetto Corsa ── 共有メモリ ── ac_bridge.py ──UDP 47610──▶ analog-cluster --source net
@@ -86,21 +129,15 @@ Windows では OS 標準の描画先をそのまま使います。
 1. ゲームPCに Python 3.8 以上を入れ、`tools/ac_bridge/ac_bridge.py` をコピー
 2. ゲームPCで `python ac_bridge.py --host <クラスターPCのIP>` (省略するとブロードキャスト)
 3. クラスターPCで `analog-cluster --source net`
-4. ゲームでコースに出ると針が動きます。ポーズ・メニュー中はメーターに `PAUSED`
-5. クラスターPCのファイアウォールで UDP 47610 の受信を許可してください
 
 ブリッジは AC より先に起動しても構いません (AC が起動するまで待機します)。
-`python ac_bridge.py --dump` で、送信せずに読み取った値を表示できます。表示がおかしい場合は共有メモリの構造が合っていません。
+`python ac_bridge.py --dump` で、送信せずに読み取った値を表示できます。
 
-| 項目 | ブリッジ経由 | AC 直結 (UDP) |
-|---|---|---|
-| 車速・回転数・ギア | ○ | ○ |
-| ブースト | ○ (ターボ車のみ) | — |
-| 燃料 | ○ (% に換算) | — |
-| レッドゾーン自動設定 | ○ (車両の最高回転から) | — |
-| 水温・吸気温・ライト | — (AC の共有メモリにない) | — |
+### C: AC 直結 (UDP)
 
-AC にない項目はメーター上に `N/A` と表示し、警告は出しません。
+`analog-cluster --source ac-udp --ac-host <ゲームPCのIP>`。ゲームPC側の準備は不要ですが、車速・回転数・ギア・トラクション制御作動だけです。
+
+**A と B を同時に動かした場合**、クラスターは先に受信した送信元にロックします (混ざりません)。
 
 ## 実車と接続する (OBD-II)
 
@@ -133,13 +170,46 @@ CAN を直接読むゲートウェイやマイコンなど、別の送信元を�
 
 | 用途 | 推奨フォント (いずれも OFL) | なしの場合 |
 |---|---|---|
-| 文字盤の数字・表記 | Barlow Semi Condensed | DejaVu Sans Condensed など |
-| 液晶表示 | DSEG7 Classic (消灯セグメントも表示されます) | DejaVu Sans Mono |
+| 目盛り・ラベル | Inter / Barlow | DejaVu Sans など |
+| 大きな数字 | Barlow Semi Condensed / Inter | DejaVu Sans |
 | 診断・設定画面の日本語 | Noto Sans CJK JP | システムの Sans |
 
 組み込み Linux で日本語フォントがない場合、診断・設定画面の日本語が豆腐になります。メーター本体は英数字のみなので影響しません。
 
 ---
+
+## 画面構成と警告灯
+
+| 場所 | 内容 |
+|---|---|
+| 上部中央 | ウインカー (左右)・ヘッドライト・ハイビーム |
+| 左 (タコメーター) | 中央にギア・回転数、上にシフトインジケーター。下部にエンジン系警告灯 |
+| 右 (スピードメーター) | 中央に車速。下部に車体系警告灯 |
+| 中央 | ブースト計・水温計・燃料計・情報カード (警告メッセージ / ODO・TRIP / ピーク)・センサー/通信状態 |
+
+警告灯のアイコンは [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache License 2.0、`third_party/MaterialDesignIcons/LICENSE`) を使い、色は実車の規則 (赤=危険、アンバー=注意、緑・青=作動表示) に合わせています。
+起動演出中は実車のバルブチェックと同じく全灯が点灯します。消灯中の灯はうっすら、現在のデータソースが提供しない灯はさらに薄く表示されます。
+
+| 警告灯 | キー | シミュレーター | AC: CSP アプリ | AC: Python ブリッジ | AC 直結 | OBD |
+|---|---|---|---|---|---|---|
+| エンジン警告 | `checkEngine` | ○ | ○ (損傷) | — | — | ○ (MIL) |
+| 油圧 | `oilPressure` | ○ | ○ (ブロー) | — | — | — |
+| 充電 (バッテリー電圧) | `batteryVoltage` | ○ | — | — | — | ○ |
+| 水温 | (水温から判定) | ○ | ○ | — | — | ○ |
+| トラクション制御作動 | `traction` | ○ | ○ | — | ○ | — |
+| 過給圧 | (吸気圧から判定) | ○ | ○ | ○ | — | ○ |
+| 吸気温 | (吸気温から判定) | ○ | — | — | — | ○ |
+| ABS | `abs` | ○ | — | — | — | — |
+| パーキングブレーキ | `parkingBrake` | ○ | ○ | — | — | — |
+| タイヤ空気圧 | `tirePressure` | ○ | ○ | ○ | — | — |
+| 燃料残量 | (燃料から判定) | ○ | ○ | ○ | — | ○ |
+| シートベルト | `seatbelt` | ○ | — | — | — | — |
+| 半ドア | `door` | ○ | — | — | — | — |
+| ピットリミッター | `pitLimiter` | ○ | ○ | ○ | — | — |
+| ウインカー / ハイビーム / ライト | `turnLeft` `turnRight` `highBeam` `headlight` | ○ | ○ | — | — | — |
+
+「—」の灯も、送信元が対応するキーを送れば点灯します (例: 実車の CAN ゲートウェイ)。
+アイコンを差し替える・増やすときは `tools/gen_icons.js` を編集して `qml/Icons.qml` を再生成してください。
 
 ## 操作キー
 
@@ -163,7 +233,7 @@ CAN を直接読むゲートウェイやマイコンなど、別の送信元を�
 | F11 | 全画面切替 |
 | F1 | 操作ガイドを再表示 |
 
-診断画面 (D) からもボタンで同じ異常注入ができます。
+診断画面 (D) からもボタンで同じ異常注入ができます。油圧・エンジン警告・充電・ABS・タイヤ空気圧・ハザードの点灯テストもあります。
 
 ---
 
@@ -183,6 +253,7 @@ src/
 │   ├── NetworkDataSource     UDP/JSON 受信 (AC ブリッジ・OBD ブリッジなど)
 │   └── AcUdpDataSource       Assetto Corsa 標準 UDP テレメトリー
 tools/
+├── csp_app/                  ゲームPC用: CSP Lua アプリ (AnalogCluster Link) と CM 用 zip 生成
 ├── ac_bridge/ac_bridge.py    ゲームPC用: AC 共有メモリ → UDP
 ├── obd_bridge/obd_bridge.py  実車用: ELM327 → UDP
 └── send_test.py              受信確認用の疑似送信
@@ -191,14 +262,16 @@ tools/
 │   ├── ScaleRenderer         目盛り・数字・レッドゾーン帯 (透過照明の滲み込み)
 │   ├── NeedleRenderer        針 (Scene Graph ジオメトリ + 動特性)
 │   ├── IlluminationRenderer  電球照明の光漏れ・ムラ
-│   ├── WarningRenderer       警告灯 / 文字盤の帯点灯
+│   ├── WarningRenderer       文字盤の帯点灯 (過回転・水温・過給圧)
+│   ├── ArcFillRenderer       値に合わせて伸びる光の帯
 │   └── GaugeSpec             目盛り仕様 (各レンダラーで共有)
 ├── features/    DigitalFeatures
 │   ├── PeakHold / WarningMemory / AdaptiveWarning / ShiftAssist / SensorDiagnostics
 ├── display/     DisplayController
 │   ├── DayNightController / BrightnessController / StartupAnimationController
 └── app/ClusterApp   QML シングルトン "Cluster"。各モジュールの生成・接続・スレッド管理
-qml/             画面構成 (Main / Gauge / Tachometer / Speedometer / CenterPanel / 各オーバーレイ)
+qml/             画面構成 (Main / Gauge / Tachometer / Speedometer / CenterPanel / TelltaleIcon / 各オーバーレイ)
+qml/Icons.qml    警告灯アイコン (tools/gen_icons.js で Material Design Icons から生成)
 ```
 
 ### データの流れ
@@ -220,6 +293,9 @@ UI はシリアルや CAN を直接触りません。OBD・CAN 実装は `Vehicl
 - ピークホールドとトリップ積算は有効なサンプルだけを使います。
 
 ### 描画と性能
+
+- 値の帯 (`ArcFillRenderer`) は針の表示値に同期して伸び縮みし、レッドゾーン内は赤に変わります。Shift Assist の段階で先端色が白 → アンバー → 赤になります。
+- 針は中心から離れた短いポインター (`NeedleRenderer` の `innerRatio`) で、目盛りとトラックの上だけを横切ります。データが無いときは消えます。
 
 - 文字盤・目盛り・照明・警告は `QQuickPaintedItem` でテクスチャにキャッシュし、**内容が変わらない限り再描画しません**。
 - 調光 (昼夜・個別トリム) は各層の `opacity` で行うため、明るさを変えても再描画は発生しません (黒い文字盤の上に重ねているので opacity = 輝度になります)。

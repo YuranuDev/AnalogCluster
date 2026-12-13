@@ -8,7 +8,7 @@ class QTimer;
 class QUdpSocket;
 
 // Assetto Corsa 標準の UDP リモートテレメトリー (ゲーム側ポート 9996) に直接接続する。
-// ゲームPCにブリッジを入れずに試せるが、取得できるのは 車速 / 回転数 / ギア だけ。
+// ゲームPCにブリッジを入れずに試せるが、取得できるのは 車速 / 回転数 / ギア / トラクション制御作動 だけ。
 // ブースト・燃料・最高回転などが必要な場合は tools/ac_bridge を使う。
 class AcUdpDataSource : public VehicleDataSource
 {

@@ -11,8 +11,9 @@ ELM327 互換アダプター (USB / Bluetooth シリアル) から OBD-II PID �
     python obd_bridge.py --serial /dev/ttyUSB0 --host 127.0.0.1
     python obd_bridge.py --list                           # 車両が対応している項目を表示
 
-送信: speed / rpm / coolant / intakePressure (MAP - 大気圧) / intakeAirTemp / fuel
-ギア・ライト信号は OBD-II の標準 PID にないため「非対応」として通知する。
+送信: speed / rpm / coolant / intakePressure (MAP - 大気圧) / intakeAirTemp / fuel /
+      checkEngine (MIL) / batteryVoltage (ELM327 の電源電圧)
+ギア・ライト・ウインカー・ドアなどは OBD-II の標準 PID にないため「非対応」として通知する。
 
 ELM327 は 1 秒あたり 10～20 PID 程度しか読めないため、回転数・車速・吸気圧を優先して読み、
 温度・燃料はゆっくり読む。各信号のタイムアウトもそれに合わせてクラスターへ通知する。
@@ -62,6 +63,14 @@ def _percent(r):
     return r.value.magnitude
 
 
+def _mil(r):
+    return 1.0 if r.value.MIL else 0.0
+
+
+def _volt(r):
+    return r.value.to("volt").magnitude
+
+
 SIGNALS = [
     ("rpm", obd.commands.RPM, _rpm, FAST),
     ("speed", obd.commands.SPEED, _kph, FAST),
@@ -69,11 +78,14 @@ SIGNALS = [
     ("coolant", obd.commands.COOLANT_TEMP, _degc, SLOW),
     ("intakeAirTemp", obd.commands.INTAKE_TEMP, _degc, SLOW),
     ("fuel", obd.commands.FUEL_LEVEL, _percent, VERY_SLOW),
+    ("checkEngine", obd.commands.STATUS, _mil, VERY_SLOW),          # MIL (エンジン警告灯)
+    ("batteryVoltage", obd.commands.ELM_VOLTAGE, _volt, SLOW),      # アダプターの電源電圧 = バッテリー電圧
 ]
 
 # ELM327 の速度に合わせたタイムアウト (ms)
 TIMEOUTS = {"rpm": 1500, "speed": 1500, "intakePressure": 1500,
-            "coolant": 6000, "intakeAirTemp": 6000, "fuel": 15000}
+            "coolant": 6000, "intakeAirTemp": 6000, "fuel": 15000,
+            "checkEngine": 15000, "batteryVoltage": 6000}
 
 
 class Poller(threading.Thread):

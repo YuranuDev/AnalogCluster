@@ -29,6 +29,7 @@ public slots:
     void toggleDropout(int signalId);
     void setScenario(int scenario);
     void toggleHeadlight();
+    void toggleForcedLamp(int signalId); // 警告灯を強制点灯 (バッテリーは低電圧を注入)
     void clearInjections();
 
 signals:
@@ -72,10 +73,18 @@ private:
     double m_fuel = 72.0;      // %
     bool m_headlight = false;
 
+    // 表示灯
+    double m_runTime = 0.0;      // 起動からの経過 (シートベルト警告用)
+    double m_turnTimer = 0.0;    // >0 の間ウインカー点灯
+    int m_turnSide = 0;          // -1 左 / 1 右
+    bool m_doorOpen = false;
+    bool m_traction = false;
+
     // 異常注入
     int m_scenario = Normal;
     bool m_linkLost = false;
     QSet<int> m_sensorFault;
     QSet<int> m_implausible;
     QSet<int> m_dropout;
+    QSet<int> m_forcedLamp;
 };

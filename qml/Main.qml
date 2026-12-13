@@ -18,41 +18,37 @@ Window {
         anchors.centerIn: parent
         scale: Math.min(window.width / width, window.height / height)
 
-        // ---- メーターフード内の背景 ----
+        // ---- 背景: 黒に近い濃紺のグラデーション ----
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0.0; color: "#000000" }
-                GradientStop { position: 0.18; color: "#060606" }
-                GradientStop { position: 1.0; color: "#0a0a0b" }
+                GradientStop { position: 0.0; color: "#05070a" }
+                GradientStop { position: 0.55; color: "#0a0d12" }
+                GradientStop { position: 1.0; color: "#07090c" }
             }
         }
-        // フード上端の影
-        Rectangle {
-            anchors { left: parent.left; right: parent.right; top: parent.top }
-            height: 140
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: "#ff000000" }
-                GradientStop { position: 1.0; color: "#00000000" }
-            }
+        TurnIndicators {
+            x: 690; y: 60
+            width: 540; height: 56
+            iconSize: 48
         }
 
         Tachometer {
             id: tach
-            x: 60; y: 200
-            width: 680; height: 680
+            x: 50; y: 190
+            width: 700; height: 700
         }
 
         Speedometer {
             id: speedo
-            x: 1180; y: 200
-            width: 680; height: 680
+            x: 1170; y: 190
+            width: 700; height: 700
         }
 
         CenterPanel {
             id: center
-            x: 740; y: 140
-            width: 440; height: 800
+            x: 740; y: 160
+            width: 440; height: 760
         }
 
         StartupLogo { anchors.fill: parent }

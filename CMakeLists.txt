@@ -32,6 +32,9 @@ set(QML_SOURCES
     qml/WarningHistoryOverlay.qml
     qml/SettingsOverlay.qml
     qml/HelpBar.qml
+    qml/Icons.qml
+    qml/TelltaleIcon.qml
+    qml/TurnIndicators.qml
 )
 
 # QML ファイルをモジュール直下 (qmldir と同じ階層) に配置する。
@@ -40,7 +43,7 @@ foreach(qml_file IN LISTS QML_SOURCES)
     get_filename_component(qml_name "${qml_file}" NAME)
     set_source_files_properties("${qml_file}" PROPERTIES QT_RESOURCE_ALIAS "${qml_name}")
 endforeach()
-set_source_files_properties(qml/Style.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Style.qml qml/Icons.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_qml_module(appAnalogCluster
     URI AnalogCluster
@@ -66,6 +69,7 @@ qt_add_qml_module(appAnalogCluster
         src/render/NeedleRenderer.h src/render/NeedleRenderer.cpp
         src/render/IlluminationRenderer.h src/render/IlluminationRenderer.cpp
         src/render/WarningRenderer.h src/render/WarningRenderer.cpp
+        src/render/ArcFillRenderer.h src/render/ArcFillRenderer.cpp
         # features: DigitalFeatures
         src/features/PeakHold.h src/features/PeakHold.cpp
         src/features/WarningMemory.h src/features/WarningMemory.cpp
